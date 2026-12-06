@@ -1,4 +1,4 @@
-FROM gradle:8.4.0-jdk17-focal as builder
+FROM gradle:8.5.0-jdk21 as builder
 
 COPY . /working
 WORKDIR /working

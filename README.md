@@ -5,7 +5,7 @@ dependencies you enable.
 
 ## Stack
 
-- Kotlin 2.0 (JVM toolchain 11)
+- Kotlin 2.0 (JVM toolchain 21)
 - JDA 5
 - Koin 4 for dependency injection
 - gRPC/Protobuf for service integrations

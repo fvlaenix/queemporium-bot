@@ -128,7 +128,7 @@ tasks.register<Zip>("collectLogs") {
 }
 
 kotlin {
-    jvmToolchain(11)
+    jvmToolchain(21)
 }
 
 // Lint (ktlint) runs as part of `check` in soft mode: violations that already exist in the code base are recorded in

@@ -5,7 +5,7 @@ how to test changes safely.
 
 ## Canonical Facts
 
-- Language/runtime: Kotlin 2.x, JVM toolchain 11.
+- Language/runtime: Kotlin 2.x, JVM toolchain 21.
 - Entrypoint: `src/main/kotlin/LaunchBot.kt` (`main` in `LaunchBotKt`).
 - DI entry modules: `applicationConfigModule`, `botConfigModule`, `coreServiceModule` in
   `src/main/kotlin/com/fvlaenix/queemporium/di/KoinModule.kt`.
