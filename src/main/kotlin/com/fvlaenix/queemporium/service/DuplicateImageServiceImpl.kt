@@ -38,6 +38,28 @@ import kotlin.io.path.extension
 
 private val LOG = Logger.getLogger(DuplicateImageServiceImpl::class.java.name)
 
+/**
+ * Encodes [image] for sending to duplicate-images.
+ *
+ * The format is guessed from [fileName], but embed file names come from `URL.file` and may carry a query string
+ * (`photo.jpg?name=orig`, `photo?format=webp`), and some formats (webp) have no ImageIO writer. `ImageIO.write`
+ * returns false without writing anything in those cases, so we fall back to PNG instead of sending empty content.
+ */
+internal fun encodeImageForTransfer(image: BufferedImage, fileName: String): ByteArray {
+  val extension = Path(fileName.substringBefore('?').substringBefore('#')).extension.lowercase()
+  for (format in listOf(extension, "png").filter { it.isNotEmpty() }.distinct()) {
+    val outputStream = ByteArrayOutputStream()
+    val written = try {
+      ImageIO.write(image, format, outputStream)
+    } catch (e: Exception) {
+      LOG.log(Level.WARNING, "Failed to encode image $fileName as $format", e)
+      false
+    }
+    if (written && outputStream.size() > 0) return outputStream.toByteArray()
+  }
+  throw IllegalStateException("Can't encode image $fileName")
+}
+
 class DuplicateImageServiceImpl(val duplicateImageServiceConfig: DuplicateImageServiceConfig) : DuplicateImageService {
   private val duplicateSendSemaphore = Semaphore(20)
 
@@ -73,9 +95,7 @@ class DuplicateImageServiceImpl(val duplicateImageServiceConfig: DuplicateImageS
             this.numberInMessage = numberInMessage
             this.additionalInfo = Json.encodeToString(additionalImageInfo)
             this.image = image {
-              val outputStream = ByteArrayOutputStream()
-              ImageIO.write(image, Path(fileName).extension, outputStream)
-              this.content = outputStream.toByteArray().toByteString()
+              this.content = encodeImageForTransfer(image, fileName).toByteString()
               this.fileName = fileName
             }
             this.timestamp = epoch
