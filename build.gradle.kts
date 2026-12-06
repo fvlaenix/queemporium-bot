@@ -22,6 +22,8 @@ val coroutinesVersion = "1.10.2"
 val protobufVersion = "3.25.5"
 val grpcVersion = "1.68.3"
 val grpcKotlinVersion = "1.4.1"
+val exposedVersion = "0.61.0"
+val h2Version = "2.3.232"
 
 dependencies {
     // grpc
@@ -43,7 +45,8 @@ dependencies {
     implementation("net.dv8tion:JDA:5.2.0")
 
     // database
-    implementation("org.jetbrains.exposed:exposed:0.17.14")
+    implementation("org.jetbrains.exposed:exposed-core:$exposedVersion")
+    implementation("org.jetbrains.exposed:exposed-jdbc:$exposedVersion")
     implementation("mysql:mysql-connector-java:8.0.30")
     implementation("com.zaxxer:HikariCP:5.1.0")
     
@@ -94,6 +97,8 @@ dependencies {
     testImplementation(kotlin("test-junit5"))
   testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutinesVersion")
     testImplementation("io.mockk:mockk:1.13.13")
+    // H2 used to come transitively with the old monolithic Exposed 0.17; tests need it explicitly now.
+    testImplementation("com.h2database:h2:$h2Version")
 
     // logging
     implementation("ch.qos.logback:logback-classic:1.5.6")

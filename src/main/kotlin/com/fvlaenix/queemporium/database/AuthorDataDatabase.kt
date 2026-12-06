@@ -2,6 +2,7 @@ package com.fvlaenix.queemporium.database
 
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.transaction
 
 data class AuthorData(
@@ -43,7 +44,7 @@ class AuthorDataConnector(
   }
 
   suspend fun getAuthorsByGuildId(guildId: String): List<AuthorData> = tx {
-    AuthorDataTable.select { AuthorDataTable.guildId eq guildId }
+    AuthorDataTable.selectAll().where { AuthorDataTable.guildId eq guildId }
       .map { row ->
         AuthorData(
           authorId = row[AuthorDataTable.authorId],
@@ -54,7 +55,7 @@ class AuthorDataConnector(
   }
 
   suspend fun hasAuthor(guildId: String, authorId: String): Boolean = tx {
-    AuthorDataTable.select {
+    AuthorDataTable.selectAll().where {
       (AuthorDataTable.guildId eq guildId) and
           (AuthorDataTable.authorId eq authorId)
     }.count() > 0

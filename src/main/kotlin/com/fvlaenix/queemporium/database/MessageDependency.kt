@@ -2,6 +2,7 @@ package com.fvlaenix.queemporium.database
 
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.transaction
 
 data class MessageDependency(
@@ -36,7 +37,7 @@ class MessageDependencyConnector(
   }
 
   suspend fun getDependencies(targetMessage: String): List<String> = tx {
-    MessageDependencyTable.select { MessageDependencyTable.targetMessage eq targetMessage }
+    MessageDependencyTable.selectAll().where { MessageDependencyTable.targetMessage eq targetMessage }
       .map { it[MessageDependencyTable.dependentMessage] }
   }
 

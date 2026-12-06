@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.transaction
 
 data class MessageDuplicateData(
@@ -39,10 +40,12 @@ data class MessageDuplicateData(
 }
 
 object MessageDuplicateDataTable : Table() {
-  val messageId = varchar("messageId", 400).primaryKey()
+  val messageId = varchar("messageId", 400)
   val hasSource = bool("hasSource")
   val countImages = integer("countImages")
   val messageProblems = varchar("messageProblems", 5000)
+
+  override val primaryKey = PrimaryKey(messageId)
 }
 
 class MessageDuplicateDataConnector(
@@ -57,7 +60,7 @@ class MessageDuplicateDataConnector(
 
   suspend fun add(messageDuplicateData: MessageDuplicateData) = tx {
     val existing =
-      MessageDuplicateDataTable.select { MessageDuplicateDataTable.messageId eq messageDuplicateData.messageId }
+      MessageDuplicateDataTable.selectAll().where { MessageDuplicateDataTable.messageId eq messageDuplicateData.messageId }
     if (existing.count() > 0) return@tx
     MessageDuplicateDataTable.insert {
       it[messageId] = messageDuplicateData.messageId
@@ -68,12 +71,12 @@ class MessageDuplicateDataConnector(
   }
 
   suspend fun exists(messageId: String): Boolean = tx {
-    MessageDuplicateDataTable.select { MessageDuplicateDataTable.messageId eq messageId }.count() > 0
+    MessageDuplicateDataTable.selectAll().where { MessageDuplicateDataTable.messageId eq messageId }.count() > 0
   }
 
   suspend fun get(messageId: String) = tx {
     val result =
-      MessageDuplicateDataTable.select { MessageDuplicateDataTable.messageId eq messageId }
+      MessageDuplicateDataTable.selectAll().where { MessageDuplicateDataTable.messageId eq messageId }
         .singleOrNull()
     result?.let { get(it) }
   }

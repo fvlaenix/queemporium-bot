@@ -3,6 +3,7 @@ package com.fvlaenix.queemporium.database
 import kotlinx.coroutines.CoroutineDispatcher
 import net.dv8tion.jda.api.entities.Message
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.transaction
 
 data class MessageData(
@@ -27,13 +28,15 @@ fun Message.toMessageData(): MessageData = MessageData(
 )
 
 object MessageDataTable : Table() {
-  val messageId = varchar("messageId", 400).primaryKey()
+  val messageId = varchar("messageId", 400)
   val guildId = varchar("guildId", 100).nullable()
   val channelId = varchar("channelId", 100)
   val text = varchar("text", 5000)
   val url = varchar("url", 300)
   val authorId = varchar("authorId", 100)
   val epoch = long("epoch")
+
+  override val primaryKey = PrimaryKey(messageId)
 }
 
 class MessageDataConnector(
@@ -47,7 +50,7 @@ class MessageDataConnector(
   }
 
   suspend fun add(messageData: MessageData) = tx {
-    val message = MessageDataTable.select { MessageDataTable.messageId eq messageData.messageId }
+    val message = MessageDataTable.selectAll().where { MessageDataTable.messageId eq messageData.messageId }
     if (message.count() > 0) return@tx
     MessageDataTable.insert {
       it[messageId] = messageData.messageId
@@ -69,7 +72,7 @@ class MessageDataConnector(
   companion object {
     /** Must be called inside a transaction. */
     internal fun getInTransaction(messageId: String): MessageData? =
-      MessageDataTable.select { MessageDataTable.messageId eq messageId }.map { get(it) }.singleOrNull()
+      MessageDataTable.selectAll().where { MessageDataTable.messageId eq messageId }.map { get(it) }.singleOrNull()
 
     fun get(resultRow: ResultRow): MessageData = MessageData(
       resultRow[MessageDataTable.messageId],

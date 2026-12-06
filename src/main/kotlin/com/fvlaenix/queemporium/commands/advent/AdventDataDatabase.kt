@@ -3,6 +3,7 @@ package com.fvlaenix.queemporium.commands.advent
 import com.fvlaenix.queemporium.database.ExposedConnector
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.transaction
 
 data class AdventData(

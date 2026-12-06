@@ -6,7 +6,7 @@ import com.fvlaenix.queemporium.testing.trace.ScenarioTraceCollector
 import net.dv8tion.jda.api.entities.Message
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.and
-import org.jetbrains.exposed.sql.select
+import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 
 class ReactionsDsl(
@@ -164,7 +164,7 @@ class ReactionsDsl(
     return transaction(database) {
       val baseCondition = (EmojiDataTable.messageId eq messageId) and (EmojiDataTable.emojiId eq emoji)
       val condition = authorId?.let { baseCondition and (EmojiDataTable.authorId eq it) } ?: baseCondition
-      EmojiDataTable.select { condition }.count() > 0
+      EmojiDataTable.selectAll().where { condition }.count() > 0
     }
   }
 }

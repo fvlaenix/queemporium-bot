@@ -2,6 +2,7 @@ package com.fvlaenix.queemporium.database
 
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.transaction
 
 enum class HallOfFameState {
@@ -29,18 +30,22 @@ data class HallOfFameMessage(
 )
 
 object HallOfFameInfoTable : Table() {
-  val guildId = varchar("guildId", 50).primaryKey()
+  val guildId = varchar("guildId", 50)
   val channelId = varchar("channelId", 100)
   val threshold = integer("threshold")
+
+  override val primaryKey = PrimaryKey(guildId)
 }
 
 object HallOfFameMessagesTable : Table() {
-  val messageId = varchar("messageId", 400).primaryKey()
+  val messageId = varchar("messageId", 400)
   val guildId = varchar("guildId", 50)
   val timestamp = long("timestamp")
   val state = varchar("state", 20)
   val hofMessageId = varchar("hofMessageId", 400).nullable()
   val thresholdCrossDetectedAt = long("thresholdCrossDetectedAt")
+
+  override val primaryKey = PrimaryKey(messageId)
 
   init {
     index(false, guildId)
@@ -60,7 +65,7 @@ class HallOfFameConnector(
   }
 
   suspend fun setHallOfFameInfo(guildId: String, channelId: String, threshold: Int) = tx {
-    val existing = HallOfFameInfoTable.select { HallOfFameInfoTable.guildId eq guildId }.count() > 0
+    val existing = HallOfFameInfoTable.selectAll().where { HallOfFameInfoTable.guildId eq guildId }.count() > 0
     if (existing) {
       HallOfFameInfoTable.update({ HallOfFameInfoTable.guildId eq guildId }) {
         it[HallOfFameInfoTable.channelId] = channelId
@@ -77,7 +82,7 @@ class HallOfFameConnector(
 
   suspend fun getHallOfFameInfo(guildId: String): HallOfFameInfo? = tx {
     HallOfFameInfoTable
-      .select { HallOfFameInfoTable.guildId eq guildId }
+      .selectAll().where { HallOfFameInfoTable.guildId eq guildId }
       .map {
         HallOfFameInfo(
           guildId = it[HallOfFameInfoTable.guildId],
@@ -90,7 +95,7 @@ class HallOfFameConnector(
 
   suspend fun addMessage(message: HallOfFameMessage): Boolean = tx {
     val exists = HallOfFameMessagesTable
-      .select { HallOfFameMessagesTable.messageId eq message.messageId }
+      .selectAll().where { HallOfFameMessagesTable.messageId eq message.messageId }
       .limit(1)
       .any()
     if (exists) {
@@ -115,7 +120,7 @@ class HallOfFameConnector(
   suspend fun tryClaimNewForPosting(message: HallOfFameMessage): Boolean = try {
     tx {
       val exists = HallOfFameMessagesTable
-        .select { HallOfFameMessagesTable.messageId eq message.messageId }
+        .selectAll().where { HallOfFameMessagesTable.messageId eq message.messageId }
         .limit(1)
         .any()
       if (exists) return@tx false
@@ -185,7 +190,7 @@ class HallOfFameConnector(
 
   suspend fun getOldestToSendMessage(guildId: String): HallOfFameMessage? = tx {
     HallOfFameMessagesTable
-      .select {
+      .selectAll().where {
         (HallOfFameMessagesTable.guildId eq guildId) and
             (HallOfFameMessagesTable.state eq HallOfFameState.TO_SEND.name)
       }
@@ -208,7 +213,7 @@ class HallOfFameConnector(
 
   suspend fun getMessage(messageId: String): HallOfFameMessage? = tx {
     HallOfFameMessagesTable
-      .select { HallOfFameMessagesTable.messageId eq messageId }
+      .selectAll().where { HallOfFameMessagesTable.messageId eq messageId }
       .map {
         HallOfFameMessage(
           messageId = it[HallOfFameMessagesTable.messageId],
@@ -263,7 +268,7 @@ class HallOfFameConnector(
 
   suspend fun updateOrInsertMessage(message: HallOfFameMessage) = tx {
     val existing = HallOfFameMessagesTable
-      .select { HallOfFameMessagesTable.messageId eq message.messageId }
+      .selectAll().where { HallOfFameMessagesTable.messageId eq message.messageId }
       .limit(1)
       .any()
 

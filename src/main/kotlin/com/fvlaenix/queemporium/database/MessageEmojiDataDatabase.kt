@@ -2,6 +2,10 @@ package com.fvlaenix.queemporium.database
 
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.greater
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.greaterEq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.lessEq
 import org.jetbrains.exposed.sql.transactions.transaction
 
 data class MessageEmojiData(
@@ -10,8 +14,10 @@ data class MessageEmojiData(
 )
 
 object MessageEmojiDataTable : Table() {
-  val messageId = varchar("messageId", 400).primaryKey()
+  val messageId = varchar("messageId", 400)
   val count = integer("count")
+
+  override val primaryKey = PrimaryKey(messageId)
 }
 
 class MessageEmojiDataConnector(
@@ -25,7 +31,7 @@ class MessageEmojiDataConnector(
   }
 
   suspend fun insert(message: MessageEmojiData) = tx {
-    if (MessageEmojiDataTable.select { MessageEmojiDataTable.messageId eq message.messageId }.count() > 0) {
+    if (MessageEmojiDataTable.selectAll().where { MessageEmojiDataTable.messageId eq message.messageId }.count() > 0) {
       MessageEmojiDataTable.update({ MessageEmojiDataTable.messageId eq message.messageId }) {
         it[messageId] = message.messageId
         it[count] = message.count
@@ -39,7 +45,7 @@ class MessageEmojiDataConnector(
   }
 
   suspend fun get(messageId: String) = tx {
-    MessageEmojiDataTable.select { MessageEmojiDataTable.messageId eq messageId }
+    MessageEmojiDataTable.selectAll().where { MessageEmojiDataTable.messageId eq messageId }
       .singleOrNull()?.let { get(it) }
   }
 

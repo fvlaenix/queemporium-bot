@@ -2,6 +2,10 @@ package com.fvlaenix.queemporium.database
 
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.greater
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.greaterEq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.lessEq
 import org.jetbrains.exposed.sql.transactions.transaction
 
 data class EmojiData(
@@ -39,7 +43,7 @@ class EmojiDataConnector(
   }
 
   private fun insertUnderTransaction(emojiData: EmojiData) {
-    if (EmojiDataTable.select {
+    if (EmojiDataTable.selectAll().where {
         (EmojiDataTable.emojiId eq emojiData.emojiId) and
             (EmojiDataTable.messageId eq emojiData.messageId) and
             (EmojiDataTable.authorId eq emojiData.authorId)
@@ -65,26 +69,18 @@ class EmojiDataConnector(
     EmojiDataTable.deleteWhere { EmojiDataTable.messageId eq messageId }
   }
 
-  fun FieldSet.selectByTimeAndGuildChannel(
+  /** Messages of [guildId] (optionally of one channel) created in `(startEpoch, endEpoch]`, epochs in milliseconds. */
+  private fun timeAndGuildChannelFilter(
     guildId: String,
     channelId: String?,
     startEpoch: Long,
     endEpoch: Long
-  ): Query =
-    if (channelId != null) {
-      select {
-        (MessageDataTable.epoch greater startEpoch / 1000) and
-            (MessageDataTable.epoch lessEq endEpoch / 1000) and
-            (MessageDataTable.guildId eq guildId) and
-            (MessageDataTable.channelId eq channelId)
-      }
-    } else {
-      select {
-        (MessageDataTable.epoch greater startEpoch / 1000) and
-            (MessageDataTable.epoch lessEq endEpoch / 1000) and
-            (MessageDataTable.guildId eq guildId)
-      }
-    }
+  ): Op<Boolean> {
+    val inGuildAndTime = (MessageDataTable.epoch greater startEpoch / 1000) and
+        (MessageDataTable.epoch lessEq endEpoch / 1000) and
+        (MessageDataTable.guildId eq guildId)
+    return if (channelId != null) inGuildAndTime and (MessageDataTable.channelId eq channelId) else inGuildAndTime
+  }
 
   suspend fun getTopMessages(
     guildId: String,
@@ -109,13 +105,13 @@ class EmojiDataConnector(
               (AuthorDataTable.guildId eq guildId)
         }
       )
-      .slice(
+      .select(
         MessageDataTable.messageId,
         AuthorDataTable.authorName,
         MessageDataTable.url,
         countEmojis
       )
-      .selectByTimeAndGuildChannel(guildId, channelId, startEpoch, endEpoch)
+      .where(timeAndGuildChannelFilter(guildId, channelId, startEpoch, endEpoch))
       .groupBy(
         MessageDataTable.messageId,
         AuthorDataTable.authorName,
@@ -128,7 +124,7 @@ class EmojiDataConnector(
           messageId = row[MessageDataTable.messageId],
           authorName = row[AuthorDataTable.authorName],
           url = row[MessageDataTable.url],
-          emojiesCount = row[countEmojis]
+          emojiesCount = row[countEmojis].toInt()
         )
       }
   }
@@ -144,10 +140,10 @@ class EmojiDataConnector(
       (EmojiDataTable.join(MessageDataTable, JoinType.INNER) {
         EmojiDataTable.messageId eq MessageDataTable.messageId
       })
-        .slice(EmojiDataTable.messageId, EmojiDataTable.messageId.count())
-        .select { MessageDataTable.guildId eq guildId }
+        .select(EmojiDataTable.messageId, EmojiDataTable.messageId.count())
+        .where { MessageDataTable.guildId eq guildId }
         .groupBy(EmojiDataTable.messageId)
-        .having { EmojiDataTable.messageId.count() greaterEq threshold }
+        .having { EmojiDataTable.messageId.count() greaterEq threshold.toLong() }
         .map { it[EmojiDataTable.messageId] }
   }
 }

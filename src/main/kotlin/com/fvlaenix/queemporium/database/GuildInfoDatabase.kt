@@ -13,9 +13,11 @@ data class GuildInfo(
 )
 
 object GuildInfoTable : Table() {
-  val guildId = varchar("guildId", 50).primaryKey()
+  val guildId = varchar("guildId", 50)
   val duplicateChannelInfo = varchar("duplicateChannelInfo", length = 100).nullable()
   val excludedChannelsIds = varchar("excludedChannelsIds", length = 10000)
+
+  override val primaryKey = PrimaryKey(guildId)
 }
 
 class GuildInfoConnector(
@@ -29,7 +31,7 @@ class GuildInfoConnector(
   }
 
   suspend fun getGuildInfo(guildId: String): GuildInfo? = tx {
-    val guild = GuildInfoTable.select { GuildInfoTable.guildId eq guildId }
+    val guild = GuildInfoTable.selectAll().where { GuildInfoTable.guildId eq guildId }
     if (guild.count() > 0) get(guild.single())
     else null
   }
@@ -37,7 +39,7 @@ class GuildInfoConnector(
   private suspend fun setGuildInfo(guildId: String, duplicateId: String?, excludedChannelsId: Set<String>) =
     tx {
       val excludedChannelIdsString = Json.encodeToString(excludedChannelsId)
-      val guild = GuildInfoTable.select { GuildInfoTable.guildId eq guildId }
+      val guild = GuildInfoTable.selectAll().where { GuildInfoTable.guildId eq guildId }
       if (guild.count() > 0) {
         GuildInfoTable.update({ GuildInfoTable.guildId eq guildId }) {
           it[excludedChannelsIds] = excludedChannelIdsString
