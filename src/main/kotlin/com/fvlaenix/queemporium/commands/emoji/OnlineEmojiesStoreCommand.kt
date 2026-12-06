@@ -1,12 +1,11 @@
 package com.fvlaenix.queemporium.commands.emoji
 
 import com.fvlaenix.queemporium.commands.MessagesStoreCommand
-import com.fvlaenix.queemporium.commands.halloffame.HallOfFameCommand
+import com.fvlaenix.queemporium.commands.halloffame.HallOfFameService
 import com.fvlaenix.queemporium.configuration.commands.OnlineEmojiesStoreCommandConfig
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.utils.Logging
-import net.dv8tion.jda.api.JDA
 import net.dv8tion.jda.api.events.message.react.MessageReactionAddEvent
 import net.dv8tion.jda.api.events.message.react.MessageReactionRemoveEvent
 import net.dv8tion.jda.api.events.session.ReadyEvent
@@ -21,14 +20,13 @@ class OnlineEmojiesStoreCommand(
   emojiDataConnector: EmojiDataConnector,
   private val config: OnlineEmojiesStoreCommandConfig,
   coroutineProvider: BotCoroutineProvider,
-  messagesStoreCommand: MessagesStoreCommand
+  messagesStoreCommand: MessagesStoreCommand,
+  /** Present only when the hall-of-fame feature is enabled. */
+  private val hallOfFameService: HallOfFameService? = null
 ) : AbstractEmojiesStoreCommand(
   messageDataConnector, messageEmojiDataConnector, emojiDataConnector, messagesStoreCommand, coroutineProvider
 ) {
-  private var jda: JDA? = null
-
   override suspend fun onReadySuspend(event: ReadyEvent) {
-    jda = event.jda
     while (true) {
       runCatching {
         collectEmojis(
@@ -68,7 +66,7 @@ class OnlineEmojiesStoreCommand(
 
       LOG.info("Updated emoji count for message $messageId: $totalReactions reactions")
 
-      getHallOfFameCommand()?.recheckMessage(messageId, guildId)
+      hallOfFameService?.recheckMessage(messageId, guildId)
     }.onFailure { exception ->
       LOG.error("Failed to process reaction add event for message $messageId", exception)
     }
@@ -93,13 +91,9 @@ class OnlineEmojiesStoreCommand(
 
       LOG.info("Updated emoji count for message $messageId: $totalReactions reactions (removed)")
 
-      getHallOfFameCommand()?.recheckMessage(messageId, guildId)
+      hallOfFameService?.recheckMessage(messageId, guildId)
     }.onFailure { exception ->
       LOG.error("Failed to process reaction remove event for message $messageId", exception)
     }
-  }
-
-  private fun getHallOfFameCommand(): HallOfFameCommand? {
-    return jda?.registeredListeners?.filterIsInstance<HallOfFameCommand>()?.firstOrNull()
   }
 }

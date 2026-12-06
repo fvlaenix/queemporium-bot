@@ -18,7 +18,7 @@ data class MockAnswer(
   val forwardFrom: String? = null,
 )
 
-class MockAnswerService : AnswerService() {
+open class MockAnswerService : AnswerService() {
   val currentAnswer = AtomicInteger()
   val answers: MutableList<MockAnswer> = CopyOnWriteArrayList()
 

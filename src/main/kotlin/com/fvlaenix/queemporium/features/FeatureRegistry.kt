@@ -8,6 +8,7 @@ import com.fvlaenix.queemporium.commands.duplicate.UploadPicturesCommand
 import com.fvlaenix.queemporium.commands.emoji.LongTermEmojiesStoreCommand
 import com.fvlaenix.queemporium.commands.emoji.OnlineEmojiesStoreCommand
 import com.fvlaenix.queemporium.commands.halloffame.HallOfFameCommand
+import com.fvlaenix.queemporium.commands.halloffame.HallOfFameService
 import com.fvlaenix.queemporium.commands.halloffame.SetHallOfFameCommand
 import com.fvlaenix.queemporium.configuration.commands.LongTermEmojiesStoreCommandConfig
 import com.fvlaenix.queemporium.configuration.commands.OnlineEmojiesStoreCommandConfig
@@ -258,7 +259,7 @@ object FeatureRegistry {
       listOf(
         module {
           single {
-            HallOfFameCommand(
+            HallOfFameService(
               get(),
               get(),
               get(),
@@ -270,7 +271,8 @@ object FeatureRegistry {
               get(),
               debug
             )
-          } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
+          }
+          single { HallOfFameCommand(get(), get(), debug) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
         }
       )
     },
@@ -328,7 +330,8 @@ object FeatureRegistry {
               get(),
               get(),
               get(),
-              get()
+              get(),
+              getOrNull()
             )
           } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
         }

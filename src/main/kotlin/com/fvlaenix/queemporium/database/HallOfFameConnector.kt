@@ -6,6 +6,9 @@ import org.jetbrains.exposed.sql.transactions.transaction
 enum class HallOfFameState {
   NOT_SELECTED,
   TO_SEND,
+
+  /** The announcement is being sent right now; the record is claimed by exactly one poster. */
+  POSTING,
   POSTED
 }
 
@@ -99,6 +102,74 @@ class HallOfFameConnector(private val database: Database) {
       it[thresholdCrossDetectedAt] = message.thresholdCrossDetectedAt
     }
     true
+  }
+
+  /**
+   * Atomically claims a message that is not in the table yet for posting (online threshold crossing).
+   * Returns false if somebody else already owns the record (any state), so the caller must not post.
+   */
+  fun tryClaimNewForPosting(message: HallOfFameMessage): Boolean = try {
+    transaction(database) {
+      val exists = HallOfFameMessagesTable
+        .select { HallOfFameMessagesTable.messageId eq message.messageId }
+        .limit(1)
+        .any()
+      if (exists) return@transaction false
+
+      HallOfFameMessagesTable.insert {
+        it[messageId] = message.messageId
+        it[guildId] = message.guildId
+        it[timestamp] = message.timestamp
+        it[state] = HallOfFameState.POSTING.name
+        it[hofMessageId] = null
+        it[thresholdCrossDetectedAt] = message.thresholdCrossDetectedAt
+      }
+      true
+    }
+  } catch (e: org.jetbrains.exposed.exceptions.ExposedSQLException) {
+    // Primary key violation: a concurrent claim inserted the record between our check and insert
+    false
+  }
+
+  /**
+   * Atomically moves an existing record [from] -> POSTING with a single conditional UPDATE.
+   * Returns true only for the caller that actually performed the transition.
+   */
+  fun tryClaimForPosting(messageId: String, from: HallOfFameState): Boolean = transaction(database) {
+    HallOfFameMessagesTable.update({
+      (HallOfFameMessagesTable.messageId eq messageId) and
+          (HallOfFameMessagesTable.state eq from.name)
+    }) {
+      it[state] = HallOfFameState.POSTING.name
+    } > 0
+  }
+
+  /** Rolls a failed POSTING claim back to [to] (a record claimed from scratch is deleted instead, see [releaseNewClaim]). */
+  fun releaseClaim(messageId: String, to: HallOfFameState): Int = transaction(database) {
+    HallOfFameMessagesTable.update({
+      (HallOfFameMessagesTable.messageId eq messageId) and
+          (HallOfFameMessagesTable.state eq HallOfFameState.POSTING.name)
+    }) {
+      it[state] = to.name
+    }
+  }
+
+  /** Drops a record that was claimed from scratch by [tryClaimNewForPosting] after a failed send. */
+  fun releaseNewClaim(messageId: String): Int = transaction(database) {
+    HallOfFameMessagesTable.deleteWhere {
+      (HallOfFameMessagesTable.messageId eq messageId) and
+          (HallOfFameMessagesTable.state eq HallOfFameState.POSTING.name)
+    }
+  }
+
+  /**
+   * Crash recovery: claims left in POSTING by a previous process are returned to TO_SEND
+   * (at-least-once, same as before for the background path).
+   */
+  fun resetStalePosting(): Int = transaction(database) {
+    HallOfFameMessagesTable.update({ HallOfFameMessagesTable.state eq HallOfFameState.POSTING.name }) {
+      it[state] = HallOfFameState.TO_SEND.name
+    }
   }
 
   fun markAsPosted(messageId: String, hofMessageId: String): Int = transaction(database) {

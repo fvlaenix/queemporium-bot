@@ -1,0 +1,118 @@
+package com.fvlaenix.queemporium.database
+
+import com.fvlaenix.queemporium.koin.BaseKoinTest
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+class HallOfFameClaimTest : BaseKoinTest() {
+
+  private fun message(id: String, state: HallOfFameState = HallOfFameState.TO_SEND) = HallOfFameMessage(
+    messageId = id,
+    guildId = "guild-id",
+    timestamp = 123L,
+    state = state,
+    hofMessageId = null,
+    thresholdCrossDetectedAt = 1L
+  )
+
+  private fun connector(): HallOfFameConnector {
+    setupBotKoin {}
+    return org.koin.core.context.GlobalContext.get().get()
+  }
+
+  @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `only one of many parallel claims of a new message wins`() {
+    val connector = connector()
+    val threads = 16
+    val pool = Executors.newFixedThreadPool(threads)
+    try {
+      val start = CountDownLatch(1)
+      val results = (1..threads).map {
+        pool.submit<Boolean> {
+          start.await()
+          connector.tryClaimNewForPosting(message("m1", HallOfFameState.POSTING))
+        }
+      }
+      start.countDown()
+      assertEquals(1, results.count { it.get() })
+      assertEquals(HallOfFameState.POSTING, connector.getMessage("m1")?.state)
+    } finally {
+      pool.shutdownNow()
+    }
+  }
+
+  @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `only one of many parallel claims of a queued message wins`() {
+    val connector = connector()
+    connector.addMessage(message("m1"))
+    val threads = 16
+    val pool = Executors.newFixedThreadPool(threads)
+    try {
+      val start = CountDownLatch(1)
+      val results = (1..threads).map {
+        pool.submit<Boolean> {
+          start.await()
+          connector.tryClaimForPosting("m1", HallOfFameState.TO_SEND)
+        }
+      }
+      start.countDown()
+      assertEquals(1, results.count { it.get() })
+    } finally {
+      pool.shutdownNow()
+    }
+  }
+
+  @Test
+  fun `claims are refused for records that are already claimed or posted`() {
+    val connector = connector()
+    assertTrue(connector.tryClaimNewForPosting(message("m1", HallOfFameState.POSTING)))
+    assertFalse(connector.tryClaimNewForPosting(message("m1", HallOfFameState.POSTING)))
+    assertFalse(connector.tryClaimForPosting("m1", HallOfFameState.TO_SEND))
+
+    connector.markAsPosted("m1", "hof-1")
+    assertFalse(connector.tryClaimNewForPosting(message("m1", HallOfFameState.POSTING)))
+    assertFalse(connector.tryClaimForPosting("m1", HallOfFameState.TO_SEND))
+    assertEquals(HallOfFameState.POSTED, connector.getMessage("m1")?.state)
+  }
+
+  @Test
+  fun `release restores the previous state and never touches a posted record`() {
+    val connector = connector()
+
+    // claimed from scratch: the record disappears again
+    assertTrue(connector.tryClaimNewForPosting(message("new", HallOfFameState.POSTING)))
+    connector.releaseNewClaim("new")
+    assertNull(connector.getMessage("new"))
+
+    // claimed from the queue: back to TO_SEND
+    connector.addMessage(message("queued"))
+    assertTrue(connector.tryClaimForPosting("queued", HallOfFameState.TO_SEND))
+    connector.releaseClaim("queued", HallOfFameState.TO_SEND)
+    assertEquals(HallOfFameState.TO_SEND, connector.getMessage("queued")?.state)
+
+    // a late rollback must not undo an already posted announcement
+    connector.addMessage(message("posted", HallOfFameState.POSTED))
+    assertEquals(0, connector.releaseClaim("posted", HallOfFameState.TO_SEND))
+    assertEquals(0, connector.releaseNewClaim("posted"))
+    assertEquals(HallOfFameState.POSTED, connector.getMessage("posted")?.state)
+  }
+
+  @Test
+  fun `interrupted postings are returned to the send queue`() {
+    val connector = connector()
+    connector.addMessage(message("queued"))
+    assertTrue(connector.tryClaimForPosting("queued", HallOfFameState.TO_SEND))
+    connector.addMessage(message("posted", HallOfFameState.POSTED))
+
+    assertEquals(1, connector.resetStalePosting())
+
+    assertEquals(HallOfFameState.TO_SEND, connector.getMessage("queued")?.state)
+    assertEquals(HallOfFameState.POSTED, connector.getMessage("posted")?.state)
+  }
+}
