@@ -19,42 +19,43 @@ abstract class AbstractEmojiesStoreCommand(
   protected val messageDataConnector: MessageDataConnector,
   protected val messageEmojiDataConnector: MessageEmojiDataConnector,
   protected val emojiDataConnector: EmojiDataConnector,
+  protected val emojiLocks: EmojiMessageLocks,
   protected val messageEventStream: MessageEventStream,
   coroutineProvider: BotCoroutineProvider
 ) : CoroutineListenerAdapter(coroutineProvider) {
 
   /**
-   * Stores the message and, if its reaction count changed since the last scan, re-reads its reactions.
+   * Stores the message and, if its reaction count changed since the last scan, re-reads its reactions and replaces
+   * the stored emojis in one transaction. Runs under the message lock, see [EmojiMessageLocks].
    */
   private suspend fun computeMessage(message: Message, reactionThreshold: Int) {
     val messageId = message.id
     messageDataConnector.add(message.toMessageData())
 
-    val messageEmojiData = messageEmojiDataConnector.get(messageId)
-    if (messageEmojiData?.count == message.reactions.sumOf { it.count }) return
+    emojiLocks.withMessage(messageId) {
+      val totalReactions = message.reactions.sumOf { it.count }
+      if (messageEmojiDataConnector.get(messageId)?.count == totalReactions) return@withMessage
 
-    messageEmojiDataConnector.delete(messageId)
-    emojiDataConnector.delete(messageId)
-
-    coroutineScope {
-      val reactions = channelTransform(message.reactions, reactionThreshold) { messageReaction ->
-        try {
-          messageReaction.retrieveUsers().await().map { author ->
-            Pair(author.id, messageReaction.emoji.name)
+      val emojiDatas = mutableListOf<EmojiData>()
+      coroutineScope {
+        val reactions = channelTransform(message.reactions, reactionThreshold) { messageReaction ->
+          try {
+            messageReaction.retrieveUsers().await().map { author ->
+              Pair(author.id, messageReaction.emoji.name)
+            }
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            LOG.error("Failed to get emoji", e)
+            null
           }
-        } catch (e: CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          LOG.error("Failed to get emoji", e)
-          null
+        }
+        for (reactionList in reactions) {
+          reactionList.mapTo(emojiDatas) { reaction -> EmojiData(messageId, reaction.second, reaction.first) }
         }
       }
-      channelTransform(reactions, reactionThreshold) { reactionList ->
-        val emojiDatas = reactionList.map { reaction -> EmojiData(messageId, reaction.second, reaction.first) }
-        emojiDataConnector.insert(emojiDatas)
-      }
+      emojiLocks.withWrite { emojiDataConnector.replaceMessageEmojis(messageId, emojiDatas, totalReactions) }
     }
-    messageEmojiDataConnector.insert(MessageEmojiData(messageId, message.reactions.sumOf { it.count }))
   }
 
   /**

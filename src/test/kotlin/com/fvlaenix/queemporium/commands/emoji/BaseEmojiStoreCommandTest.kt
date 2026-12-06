@@ -40,6 +40,7 @@ abstract class BaseEmojiStoreCommandTest : BaseKoinTest() {
     fixture = testBotFixture {
       before {
         enableFeatures(*getFeatureKeysForTest())
+        featureParams().forEach { (key, params) -> enableFeature(key, params) }
 
         user("TestUser1")
         user("TestUser2")
@@ -53,6 +54,7 @@ abstract class BaseEmojiStoreCommandTest : BaseKoinTest() {
       }
 
       registerModuleBeforeFeatureLoad(module {
+        includes(extraModules())
         single {
           OnlineEmojiesStoreCommandConfig(
             distanceInDays = 7,
@@ -98,6 +100,9 @@ abstract class BaseEmojiStoreCommandTest : BaseKoinTest() {
   protected open fun additionalSetUp() {
   }
 
+  /** Koin definitions that replace the production ones; loaded after the database module and before the features. */
+  protected open fun extraModules(): List<org.koin.core.module.Module> = emptyList()
+
   protected fun startEnvironment() {
     runWithScenario {
       envWithTime.environment.start()
@@ -105,6 +110,9 @@ abstract class BaseEmojiStoreCommandTest : BaseKoinTest() {
   }
 
   protected abstract fun getFeatureKeysForTest(): Array<String>
+
+  /** `params` of the enabled features, like the `features:` entries of the bot configuration. */
+  protected open fun featureParams(): Map<String, kotlinx.serialization.json.JsonObject> = emptyMap()
 
   protected fun <T> runWithScenario(block: suspend BotTestScenarioContext.() -> T): T {
     var result: T? = null

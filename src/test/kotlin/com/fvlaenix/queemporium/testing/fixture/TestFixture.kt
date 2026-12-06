@@ -1,9 +1,11 @@
 package com.fvlaenix.queemporium.testing.fixture
 
+import kotlinx.serialization.json.JsonObject
 import java.time.OffsetDateTime
 
 data class TestFixture(
   val enabledFeatures: Set<String> = emptySet(),
+  val featureParams: Map<String, JsonObject> = emptyMap(),
   val guilds: List<GuildFixture> = emptyList(),
   val users: Map<String, UserFixture> = emptyMap()
 )

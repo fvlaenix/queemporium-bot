@@ -6,6 +6,7 @@ import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.configuration.FeatureToggle
 import com.fvlaenix.queemporium.service.AnswerService
 import io.mockk.mockk
+import kotlinx.serialization.json.JsonObject
 
 class BotConfigBuilder {
   var applicationConfig: ApplicationConfig = mockk(relaxed = true)
@@ -16,6 +17,15 @@ class BotConfigBuilder {
   fun enableFeatures(vararg featureKeys: String) {
     botConfiguration = botConfiguration.copy(
       features = featureKeys.associateWith { FeatureToggle(enabled = true) }
+    )
+  }
+
+  /** Replaces the `params` of the enabled features that have an entry in [params]. */
+  fun withFeatureParams(params: Map<String, JsonObject>) {
+    botConfiguration = botConfiguration.copy(
+      features = botConfiguration.features.mapValues { (key, toggle) ->
+        params[key]?.let { toggle.copy(params = it) } ?: toggle
+      }
     )
   }
 }

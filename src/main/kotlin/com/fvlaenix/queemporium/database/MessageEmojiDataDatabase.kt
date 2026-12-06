@@ -23,17 +23,11 @@ class MessageEmojiDataConnector(
   database: Database,
   dispatcher: CoroutineDispatcher
 ) : ExposedConnector(database, dispatcher) {
+  /** Stores [message], replacing the count of the same message; atomic, so concurrent writers cannot collide. */
   suspend fun insert(message: MessageEmojiData) = tx {
-    if (MessageEmojiDataTable.selectAll().where { MessageEmojiDataTable.messageId eq message.messageId }.count() > 0) {
-      MessageEmojiDataTable.update({ MessageEmojiDataTable.messageId eq message.messageId }) {
-        it[messageId] = message.messageId
-        it[count] = message.count
-      }
-    } else {
-      MessageEmojiDataTable.insert {
-        it[messageId] = message.messageId
-        it[count] = message.count
-      }
+    MessageEmojiDataTable.upsert {
+      it[messageId] = message.messageId
+      it[count] = message.count
     }
   }
 

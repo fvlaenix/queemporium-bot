@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.testing.fixture
 
+import kotlinx.serialization.json.JsonObject
 import java.time.OffsetDateTime
 
 @DslMarker
@@ -8,11 +9,18 @@ annotation class FixtureDsl
 @FixtureDsl
 class FixtureBuilder {
   private val enabledFeatures = mutableSetOf<String>()
+  private val featureParams = mutableMapOf<String, JsonObject>()
   private val guilds = mutableListOf<GuildFixture>()
   private val users = mutableMapOf<String, UserFixture>()
 
   fun enableFeature(featureKey: String) {
     enabledFeatures.add(featureKey)
+  }
+
+  /** Enables [featureKey] with the `params` that its `features:` entry would have in the bot configuration. */
+  fun enableFeature(featureKey: String, params: JsonObject) {
+    enabledFeatures.add(featureKey)
+    featureParams[featureKey] = params
   }
 
   fun enableFeatures(vararg featureKeys: String) {
@@ -37,6 +45,7 @@ class FixtureBuilder {
 
   fun build(): TestFixture = TestFixture(
     enabledFeatures = enabledFeatures,
+    featureParams = featureParams,
     guilds = guilds,
     users = users
   )

@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.features
 
+import com.fvlaenix.queemporium.commands.emoji.EmojiMessageLocks
 import com.fvlaenix.queemporium.commands.SearchConfiguration
 import com.fvlaenix.queemporium.commands.advent.AdventDataConnector
 import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
@@ -56,6 +57,7 @@ object SharedModules {
     single { MessageDuplicateDataConnector(get(), get<BotCoroutineProvider>().dbPool) }
     single { MessageEmojiDataConnector(get(), get<BotCoroutineProvider>().dbPool) }
     single { AdventDataConnector(get(), get<BotCoroutineProvider>().dbPool) }
+    single { EmojiMessageLocks() }
   }
 
   val duplicateImageModule = duplicateImageServiceModule

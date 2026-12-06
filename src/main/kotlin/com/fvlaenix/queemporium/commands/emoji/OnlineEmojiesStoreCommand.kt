@@ -20,13 +20,14 @@ class OnlineEmojiesStoreCommand(
   messageDataConnector: MessageDataConnector,
   messageEmojiDataConnector: MessageEmojiDataConnector,
   emojiDataConnector: EmojiDataConnector,
+  emojiLocks: EmojiMessageLocks,
   private val config: OnlineEmojiesStoreCommandConfig,
   coroutineProvider: BotCoroutineProvider,
   messageEventStream: MessageEventStream,
   /** Present only when the hall-of-fame feature is enabled. */
   private val hallOfFameService: HallOfFameService? = null
 ) : AbstractEmojiesStoreCommand(
-  messageDataConnector, messageEmojiDataConnector, emojiDataConnector, messageEventStream, coroutineProvider
+  messageDataConnector, messageEmojiDataConnector, emojiDataConnector, emojiLocks, messageEventStream, coroutineProvider
 ) {
   override suspend fun onReadySuspend(event: ReadyEvent) {
     while (true) {
@@ -37,6 +38,7 @@ class OnlineEmojiesStoreCommand(
           false
         )
       }.onFailure { exception ->
+        if (exception is CancellationException) throw exception
         LOG.error("Error while running emojies collect", exception)
       }
 
@@ -60,11 +62,15 @@ class OnlineEmojiesStoreCommand(
     val authorId = event.userId
 
     try {
-      emojiDataConnector.insert(EmojiData(messageId, emojiId, authorId))
+      // Under the message lock together with the retrieval, so a scanner cannot rewrite the message in between.
+      val totalReactions = emojiLocks.withMessage(messageId) {
+        emojiLocks.withWrite { emojiDataConnector.insert(EmojiData(messageId, emojiId, authorId)) }
 
-      val message = event.channel.retrieveMessageById(messageId).await()
-      val totalReactions = message.reactions.sumOf { it.count }
-      messageEmojiDataConnector.insert(MessageEmojiData(messageId, totalReactions))
+        val message = event.channel.retrieveMessageById(messageId).await()
+        message.reactions.sumOf { it.count }.also {
+          emojiLocks.withWrite { messageEmojiDataConnector.insert(MessageEmojiData(messageId, it)) }
+        }
+      }
 
       LOG.info("Updated emoji count for message $messageId: $totalReactions reactions")
 
@@ -89,9 +95,12 @@ class OnlineEmojiesStoreCommand(
     }
 
     try {
-      val message = event.channel.retrieveMessageById(messageId).await()
-      val totalReactions = message.reactions.sumOf { it.count }
-      messageEmojiDataConnector.insert(MessageEmojiData(messageId, totalReactions))
+      val totalReactions = emojiLocks.withMessage(messageId) {
+        val message = event.channel.retrieveMessageById(messageId).await()
+        message.reactions.sumOf { it.count }.also {
+          emojiLocks.withWrite { messageEmojiDataConnector.insert(MessageEmojiData(messageId, it)) }
+        }
+      }
 
       LOG.info("Updated emoji count for message $messageId: $totalReactions reactions (removed)")
 

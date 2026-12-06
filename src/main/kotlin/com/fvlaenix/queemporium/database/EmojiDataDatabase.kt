@@ -35,13 +35,9 @@ class EmojiDataConnector(
   database: Database,
   dispatcher: CoroutineDispatcher
 ) : ExposedConnector(database, dispatcher) {
+  /** Inserts [emojiData] unless the same (message, emoji, author) row exists; never fails on a concurrent duplicate. */
   private fun insertUnderTransaction(emojiData: EmojiData) {
-    if (EmojiDataTable.selectAll().where {
-        (EmojiDataTable.emojiId eq emojiData.emojiId) and
-            (EmojiDataTable.messageId eq emojiData.messageId) and
-            (EmojiDataTable.authorId eq emojiData.authorId)
-      }.count() > 0) return
-    EmojiDataTable.insert {
+    EmojiDataTable.insertIgnore {
       it[messageId] = emojiData.messageId
       it[emojiId] = emojiData.emojiId
       it[authorId] = emojiData.authorId
@@ -55,6 +51,27 @@ class EmojiDataConnector(
   suspend fun insert(emojiDatas: Collection<EmojiData>) = tx {
     emojiDatas.forEach { emojiData ->
       insertUnderTransaction(emojiData)
+    }
+  }
+
+  /**
+   * Replaces everything stored for [messageId] with [emojiDatas] and records [totalCount] (the reaction count that the
+   * scan saw) in `message_emoji`, all in one transaction: a reader (Hall of Fame) never sees a message with its emojis
+   * deleted but not yet inserted, and a failure leaves the previous state untouched.
+   *
+   * Callers that can run concurrently for one message must serialize on [EmojiMessageLocks]: two such transactions
+   * delete and insert the same unique-index range and deadlock in InnoDB.
+   */
+  suspend fun replaceMessageEmojis(messageId: String, emojiDatas: Collection<EmojiData>, totalCount: Int) = tx {
+    EmojiDataTable.deleteWhere { EmojiDataTable.messageId eq messageId }
+    EmojiDataTable.batchInsert(emojiDatas.distinct(), ignore = true, shouldReturnGeneratedValues = false) {
+      this[EmojiDataTable.messageId] = it.messageId
+      this[EmojiDataTable.emojiId] = it.emojiId
+      this[EmojiDataTable.authorId] = it.authorId
+    }
+    MessageEmojiDataTable.upsert {
+      it[MessageEmojiDataTable.messageId] = messageId
+      it[MessageEmojiDataTable.count] = totalCount
     }
   }
 

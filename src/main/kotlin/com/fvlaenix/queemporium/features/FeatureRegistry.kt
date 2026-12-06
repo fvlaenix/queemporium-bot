@@ -162,7 +162,7 @@ object FeatureRegistry {
       listOf(
         module { single { config } },
         listenerModule {
-          OnlineEmojiesStoreCommand(get(), get(), get(), get(), get(), get(), getOrNull<HallOfFameService>())
+          OnlineEmojiesStoreCommand(get(), get(), get(), get(), get(), get(), get(), getOrNull<HallOfFameService>())
         }
       )
     },
@@ -174,7 +174,7 @@ object FeatureRegistry {
       val config = LongTermEmojiesStoreCommandConfig.fromParams(toggle.params)
       listOf(
         module { single { config } },
-        listenerModule { LongTermEmojiesStoreCommand(get(), get(), get(), get(), get(), get()) }
+        listenerModule { LongTermEmojiesStoreCommand(get(), get(), get(), get(), get(), get(), get()) }
       )
     },
     FeatureDefinition(

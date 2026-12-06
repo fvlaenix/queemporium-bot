@@ -28,6 +28,7 @@ fun setupWithFixture(
 
   setupBotKoinWithProvider(testProvider, virtualClock) {
     enableFeatures(*fixture.enabledFeatures.toTypedArray())
+    withFeatureParams(fixture.featureParams)
     configureBuilder(this)
   }
 
@@ -103,6 +104,7 @@ fun setupWithFixtureAndModules(
 
   val configBuilder = com.fvlaenix.queemporium.koin.BotConfigBuilder()
   configBuilder.enableFeatures(*fixture.enabledFeatures.toTypedArray())
+  configBuilder.withFeatureParams(fixture.featureParams)
   configureBuilder(configBuilder)
 
   val testConfigModule = org.koin.dsl.module {
