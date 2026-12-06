@@ -1,6 +1,5 @@
 package com.fvlaenix.queemporium.commands
 
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.MessageDataConnector
 import com.fvlaenix.queemporium.database.MessageDependencyConnector
@@ -22,13 +21,11 @@ import java.util.logging.Logger
 private val LOG: Logger = Logger.getLogger(DependentDeleterCommand::class.java.name)
 
 class DependentDeleterCommand(
-  databaseConfiguration: DatabaseConfiguration,
+  private val messageDependencyConnector: MessageDependencyConnector,
+  private val messageDataConnector: MessageDataConnector,
   coroutineProvider: BotCoroutineProvider,
   private val messagesStoreCommand: MessagesStoreCommand
 ) : CoroutineListenerAdapter(coroutineProvider) {
-  private val messageDependencyConnector = MessageDependencyConnector(databaseConfiguration.toDatabase())
-  private val messageDataConnector = MessageDataConnector(databaseConfiguration.toDatabase())
-
   private val flowCollectorScope = CoroutineScope(SupervisorJob() + coroutineProvider.botPool)
   private var collectorJob: Job? = null
 

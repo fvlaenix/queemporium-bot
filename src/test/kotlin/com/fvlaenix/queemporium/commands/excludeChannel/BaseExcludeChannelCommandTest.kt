@@ -56,9 +56,7 @@ abstract class BaseExcludeChannelCommandTest : BaseKoinTest() {
 
     fixture.initialize(this@BaseExcludeChannelCommandTest)
 
-    val databaseConfig = org.koin.core.context.GlobalContext.get().get<DatabaseConfiguration>()
-    val database = databaseConfig.toDatabase()
-    guildInfoConnector = GuildInfoConnector(database)
+    guildInfoConnector = org.koin.core.context.GlobalContext.get().get<GuildInfoConnector>()
 
     testGuild = GuildResolver.resolve(env.jda, defaultGuildName)
     generalChannel = ChannelResolver.resolve(testGuild, defaultGeneralChannelName)

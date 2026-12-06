@@ -1,7 +1,7 @@
 package com.fvlaenix.queemporium.commands.halloffame
 
 import com.fvlaenix.queemporium.commands.CoroutineListenerAdapter
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
+import org.jetbrains.exposed.sql.Database
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.service.AnswerService
@@ -18,18 +18,17 @@ import kotlin.time.Duration.Companion.hours
 private val LOG = Logging.getLogger(HallOfFameCommand::class.java)
 
 class HallOfFameCommand(
-  databaseConfiguration: DatabaseConfiguration,
+  private val database: Database,
+  private val hallOfFameConnector: HallOfFameConnector,
+  private val messageDataConnector: MessageDataConnector,
+  private val dependencyConnector: MessageDependencyConnector,
+  private val emojiDataConnector: EmojiDataConnector,
+  private val messageEmojiDataConnector: MessageEmojiDataConnector,
   private val answerService: AnswerService,
   coroutineProvider: BotCoroutineProvider,
   private val clock: java.time.Clock,
   private val debug: Boolean = false
 ) : CoroutineListenerAdapter(coroutineProvider) {
-  private val database = databaseConfiguration.toDatabase()
-  private val hallOfFameConnector = HallOfFameConnector(database)
-  private val messageDataConnector = MessageDataConnector(database)
-  private val dependencyConnector = MessageDependencyConnector(database)
-  private val emojiDataConnector = EmojiDataConnector(database)
-  private val messageEmojiDataConnector = MessageEmojiDataConnector(database)
   private val updateDebouncer = HallOfFameUpdateDebouncer(
     coroutineProvider = coroutineProvider,
     clock = clock,

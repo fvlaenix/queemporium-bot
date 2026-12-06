@@ -1,7 +1,6 @@
 package com.fvlaenix.queemporium.commands.halloffame
 
 import com.fvlaenix.queemporium.commands.CoroutineListenerAdapter
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.service.AnswerService
@@ -11,16 +10,13 @@ import net.dv8tion.jda.api.events.message.MessageReceivedEvent
 private val LOG = Logging.getLogger(HallOfFameOldestCommand::class.java)
 
 class HallOfFameOldestCommand(
-  databaseConfiguration: DatabaseConfiguration,
+  private val hallOfFameConnector: HallOfFameConnector,
+  private val emojiDataConnector: EmojiDataConnector,
+  private val messageDataConnector: MessageDataConnector,
   private val answerService: AnswerService,
   coroutineProvider: BotCoroutineProvider,
   private val clock: java.time.Clock
 ) : CoroutineListenerAdapter(coroutineProvider) {
-  private val database = databaseConfiguration.toDatabase()
-  private val hallOfFameConnector = HallOfFameConnector(database)
-  private val emojiDataConnector = EmojiDataConnector(database)
-  private val messageDataConnector = MessageDataConnector(database)
-
   override fun receiveMessageFilter(event: MessageReceivedEvent): Boolean =
     event.message.contentRaw.startsWith("/shogun-sama hall-of-fame oldest")
 

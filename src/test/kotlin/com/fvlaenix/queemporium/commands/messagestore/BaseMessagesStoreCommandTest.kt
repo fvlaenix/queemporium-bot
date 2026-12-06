@@ -42,9 +42,8 @@ abstract class BaseMessagesStoreCommandTest : BaseKoinTest() {
     fixture.autoStart = autoStartEnvironment
     fixture.initialize(this@BaseMessagesStoreCommandTest)
 
-    val databaseConfig = org.koin.core.context.GlobalContext.get().get<DatabaseConfiguration>()
-    val database = databaseConfig.toDatabase()
-    messageDataConnector = MessageDataConnector(database)
+    val database = org.koin.core.context.GlobalContext.get().get<org.jetbrains.exposed.sql.Database>()
+    messageDataConnector = org.koin.core.context.GlobalContext.get().get<MessageDataConnector>()
 
     additionalSetUp()
   }

@@ -1,6 +1,5 @@
 package com.fvlaenix.queemporium.commands
 
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.AuthorData
 import com.fvlaenix.queemporium.database.AuthorDataConnector
@@ -14,11 +13,9 @@ import kotlin.time.Duration.Companion.days
 private val LOG = Logger.getLogger(AuthorCollectCommand::class.java.name)
 
 class AuthorCollectCommand(
-  val databaseConfiguration: DatabaseConfiguration,
+  private val authorDataConnector: AuthorDataConnector,
   coroutineProvider: BotCoroutineProvider
 ) : CoroutineListenerAdapter(coroutineProvider) {
-  private val authorDataConnector = AuthorDataConnector(databaseConfiguration.toDatabase())
-
   private fun runCollect(jda: JDA) {
     LOG.log(Level.INFO, "Start author collect")
     jda.guilds.forEach { guild ->

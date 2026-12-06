@@ -62,10 +62,7 @@ abstract class BaseSendImageCommandTest : BaseKoinTest() {
 
     answerService = runWithScenario { answerService!! }
 
-    val databaseConfig =
-      org.koin.core.context.GlobalContext.get().get<com.fvlaenix.queemporium.configuration.DatabaseConfiguration>()
-    val database = databaseConfig.toDatabase()
-    mockImageMappingConnector = ImageMappingConnector(database)
+    mockImageMappingConnector = org.koin.core.context.GlobalContext.get().get<ImageMappingConnector>()
 
     additionalSetUp()
   }

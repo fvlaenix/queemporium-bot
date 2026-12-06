@@ -60,7 +60,7 @@ fun setupBotKoinWithProvider(
 
   val koin = org.koin.core.context.GlobalContext.startKoin {
     allowOverride(true)
-    modules(testConfigModule)
+    modules(testConfigModule, com.fvlaenix.queemporium.features.SharedModules.databaseModule)
   }.koin
 
   com.fvlaenix.queemporium.features.FeatureLoader(koin, com.fvlaenix.queemporium.features.FeatureRegistry)
@@ -119,7 +119,7 @@ fun setupWithFixtureAndModules(
 
   val koin = org.koin.core.context.GlobalContext.startKoin {
     allowOverride(true)
-    modules(testConfigModule)
+    modules(testConfigModule, com.fvlaenix.queemporium.features.SharedModules.databaseModule)
   }.koin
 
   if (additionalModules.isNotEmpty()) {

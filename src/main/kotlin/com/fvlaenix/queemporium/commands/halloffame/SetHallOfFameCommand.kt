@@ -1,7 +1,6 @@
 package com.fvlaenix.queemporium.commands.halloffame
 
 import com.fvlaenix.queemporium.commands.CoroutineListenerAdapter
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.HallOfFameConnector
 import com.fvlaenix.queemporium.service.AnswerService
@@ -11,13 +10,11 @@ import net.dv8tion.jda.api.events.message.MessageReceivedEvent
 private val LOG = Logging.getLogger(SetHallOfFameCommand::class.java)
 
 class SetHallOfFameCommand(
-    databaseConfiguration: DatabaseConfiguration,
+    private val hallOfFameConnector: HallOfFameConnector,
     private val answerService: AnswerService,
     coroutineProvider: BotCoroutineProvider,
     private val lookbackDays: Long = 90
 ) : CoroutineListenerAdapter(coroutineProvider) {
-    private val hallOfFameConnector = HallOfFameConnector(databaseConfiguration.toDatabase())
-
     override fun receiveMessageFilter(event: MessageReceivedEvent): Boolean =
         event.message.contentRaw.startsWith("/shogun-sama set-hall-of-fame")
 

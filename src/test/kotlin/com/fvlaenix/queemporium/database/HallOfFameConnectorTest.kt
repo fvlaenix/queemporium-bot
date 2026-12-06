@@ -10,7 +10,7 @@ class HallOfFameConnectorTest : BaseKoinTest() {
   fun `addMessage returns false for duplicate message`() {
     val koin = setupBotKoin {}
     val databaseConfig: com.fvlaenix.queemporium.configuration.DatabaseConfiguration = koin.get()
-    val connector = HallOfFameConnector(databaseConfig.toDatabase())
+    val connector = org.koin.core.context.GlobalContext.get().get<HallOfFameConnector>()
 
     val message = HallOfFameMessage(
       messageId = "message-id",
@@ -29,7 +29,7 @@ class HallOfFameConnectorTest : BaseKoinTest() {
   fun `markMessagesAsToSend uses message timestamp for max age filtering`() {
     val koin = setupBotKoin {}
     val databaseConfig: com.fvlaenix.queemporium.configuration.DatabaseConfiguration = koin.get()
-    val connector = HallOfFameConnector(databaseConfig.toDatabase())
+    val connector = org.koin.core.context.GlobalContext.get().get<HallOfFameConnector>()
 
     val guildId = "guild-id"
     val nowMillis = 1_700_000_000_000L

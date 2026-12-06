@@ -14,7 +14,7 @@ class DuplicateDsl(
   private val setupContext: BotTestSetupContext,
   private val scenarioBuilder: com.fvlaenix.queemporium.testing.scenario.ScenarioBuilder? = null
 ) {
-  private val guildInfoConnector by lazy { GuildInfoConnector(setupContext.databaseConfig.toDatabase()) }
+  private val guildInfoConnector by lazy { org.koin.core.context.GlobalContext.get().get<GuildInfoConnector>() }
   private val messageDuplicateDataConnector: MessageDuplicateDataConnector
     get() = setupContext.messageDuplicateDataConnector
   private val dependencyConnector: MessageDependencyConnector

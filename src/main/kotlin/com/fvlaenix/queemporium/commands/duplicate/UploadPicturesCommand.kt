@@ -1,11 +1,7 @@
 package com.fvlaenix.queemporium.commands.duplicate
 
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
-import com.fvlaenix.queemporium.database.MessageData
-import com.fvlaenix.queemporium.database.MessageDataConnector
-import com.fvlaenix.queemporium.database.MessageDuplicateData
-import com.fvlaenix.queemporium.database.MessageDuplicateDataConnector
+import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.service.AnswerService
 import com.fvlaenix.queemporium.service.DuplicateImageService
 import com.fvlaenix.queemporium.utils.CoroutineUtils
@@ -14,14 +10,17 @@ import net.dv8tion.jda.api.events.session.ReadyEvent
 import kotlin.coroutines.coroutineContext
 
 class UploadPicturesCommand(
-  databaseConfiguration: DatabaseConfiguration,
+  guildInfoConnector: GuildInfoConnector,
+  messageDataConnector: MessageDataConnector,
+  messageDuplicateDataConnector: MessageDuplicateDataConnector,
+  dependencyConnector: MessageDependencyConnector,
   answerService: AnswerService,
   duplicateImageService: DuplicateImageService,
   coroutineProvider: BotCoroutineProvider
-) : ReportPictureCommand(databaseConfiguration, answerService, duplicateImageService, coroutineProvider) {
-  private val messageDataConnector = MessageDataConnector(databaseConfiguration.toDatabase())
-  private val messageDuplicateDataConnector = MessageDuplicateDataConnector(databaseConfiguration.toDatabase())
-
+) : ReportPictureCommand(
+  guildInfoConnector, messageDataConnector, messageDuplicateDataConnector, dependencyConnector,
+  answerService, duplicateImageService, coroutineProvider
+) {
   override suspend fun onReadySuspend(event: ReadyEvent) {
     val compressSize = duplicateImageService.checkServerAliveness(event) ?: return
     runOverOld(event.jda, { true }) { message ->

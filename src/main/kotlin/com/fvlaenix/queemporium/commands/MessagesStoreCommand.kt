@@ -1,6 +1,5 @@
 package com.fvlaenix.queemporium.commands
 
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.MessageData
 import com.fvlaenix.queemporium.database.MessageDataConnector
@@ -20,11 +19,9 @@ import net.dv8tion.jda.api.events.session.ReadyEvent
 private val LOG = Logging.getLogger(MessagesStoreCommand::class.java)
 
 class MessagesStoreCommand(
-  val databaseConfiguration: DatabaseConfiguration,
+  private val messageDataConnector: MessageDataConnector,
   coroutineProvider: BotCoroutineProvider
 ) : CoroutineListenerAdapter(coroutineProvider) {
-  private val messageDataConnector = MessageDataConnector(databaseConfiguration.toDatabase())
-
   private val _messageStoreService = CompletableDeferred<MessageStoreService>()
   val messageStoreService: Deferred<MessageStoreService> = _messageStoreService
 

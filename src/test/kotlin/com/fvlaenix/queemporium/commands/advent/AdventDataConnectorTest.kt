@@ -10,8 +10,7 @@ class AdventDataConnectorTest : BaseKoinTest() {
   @Test
   fun `initializeAdvent rejects entries from different guilds`() {
     val koin = setupBotKoin {}
-    val database = koin.get<DatabaseConfiguration>().toDatabase()
-    val connector = AdventDataConnector(database)
+    val connector = org.koin.core.context.GlobalContext.get().get<AdventDataConnector>()
 
     val advents = listOf(
       AdventData(

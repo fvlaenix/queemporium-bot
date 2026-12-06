@@ -1,7 +1,6 @@
 package com.fvlaenix.queemporium.commands.advent
 
 import com.fvlaenix.queemporium.commands.CoroutineListenerAdapter
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.EmojiDataConnector
 import com.fvlaenix.queemporium.database.MessageDataConnector
@@ -24,15 +23,13 @@ import kotlin.time.Duration.Companion.milliseconds
 private val LOG = Logging.getLogger(AdventCommand::class.java)
 
 class AdventCommand(
-  databaseConfiguration: DatabaseConfiguration,
+  val emojiDataConnector: EmojiDataConnector,
+  val adventDataConnector: AdventDataConnector,
+  val messagesDataConnector: MessageDataConnector,
   val answerService: AnswerService,
   coroutineProvider: BotCoroutineProvider,
   private val clock: java.time.Clock = java.time.Clock.systemUTC()
 ) : CoroutineListenerAdapter(coroutineProvider) {
-  val emojiDataConnector = EmojiDataConnector(databaseConfiguration.toDatabase())
-  val adventDataConnector = AdventDataConnector(databaseConfiguration.toDatabase())
-  val messagesDataConnector = MessageDataConnector(databaseConfiguration.toDatabase())
-
   var currentJob: Job? = null
 
   companion object {

@@ -1,7 +1,6 @@
 package com.fvlaenix.queemporium.commands.emoji
 
 import com.fvlaenix.queemporium.commands.halloffame.HallOfFameCommand
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.configuration.commands.OnlineEmojiesStoreCommandConfig
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
@@ -16,14 +15,12 @@ import kotlin.time.Duration.Companion.hours
 private val LOG = Logging.getLogger(OnlineEmojiesStoreCommand::class.java)
 
 class OnlineEmojiesStoreCommand(
-  databaseConfiguration: DatabaseConfiguration,
+  messageDataConnector: MessageDataConnector,
+  messageEmojiDataConnector: MessageEmojiDataConnector,
+  emojiDataConnector: EmojiDataConnector,
   private val config: OnlineEmojiesStoreCommandConfig,
   coroutineProvider: BotCoroutineProvider
-) : AbstractEmojiesStoreCommand(databaseConfiguration, coroutineProvider) {
-  private val messageDataConnector = MessageDataConnector(databaseConfiguration.toDatabase())
-  private val messageEmojiDataConnector = MessageEmojiDataConnector(databaseConfiguration.toDatabase())
-  private val emojiDataConnector = EmojiDataConnector(databaseConfiguration.toDatabase())
-
+) : AbstractEmojiesStoreCommand(messageDataConnector, messageEmojiDataConnector, emojiDataConnector, coroutineProvider) {
   private var jda: JDA? = null
 
   override suspend fun onReadySuspend(event: ReadyEvent) {

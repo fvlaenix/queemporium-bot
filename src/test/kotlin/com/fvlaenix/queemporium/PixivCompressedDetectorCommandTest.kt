@@ -22,10 +22,7 @@ class PixivCompressedDetectorCommandTest : BaseKoinTest() {
     }
 
     setup {
-      val databaseConfig = org.koin.core.context.GlobalContext.get()
-        .get<com.fvlaenix.queemporium.configuration.DatabaseConfiguration>()
-      val database = databaseConfig.toDatabase()
-      val guildInfoConnector = GuildInfoConnector(database)
+      val guildInfoConnector = org.koin.core.context.GlobalContext.get().get<GuildInfoConnector>()
 
       val testGuild = guild("Test Guild")
       val duplicateChannel = channel(testGuild, "duplicate-channel")

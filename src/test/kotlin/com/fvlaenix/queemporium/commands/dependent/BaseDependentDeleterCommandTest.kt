@@ -54,10 +54,9 @@ abstract class BaseDependentDeleterCommandTest : BaseKoinTest() {
 
     fixture.initialize(this@BaseDependentDeleterCommandTest)
 
-    val databaseConfig = org.koin.core.context.GlobalContext.get().get<DatabaseConfiguration>()
-    val database = databaseConfig.toDatabase()
-    messageDataConnector = MessageDataConnector(database)
-    messageDependencyConnector = MessageDependencyConnector(database)
+    val database = org.koin.core.context.GlobalContext.get().get<org.jetbrains.exposed.sql.Database>()
+    messageDataConnector = org.koin.core.context.GlobalContext.get().get<MessageDataConnector>()
+    messageDependencyConnector = org.koin.core.context.GlobalContext.get().get<MessageDependencyConnector>()
 
     testGuild = GuildResolver.resolve(env.jda, defaultGuildName)
     generalChannel = ChannelResolver.resolve(testGuild, defaultGeneralChannelName)

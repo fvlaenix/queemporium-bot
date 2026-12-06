@@ -55,9 +55,7 @@ abstract class BaseSetDuplicateChannelCommandTest : BaseKoinTest() {
 
     fixture.initialize(this@BaseSetDuplicateChannelCommandTest)
 
-    val databaseConfig = org.koin.core.context.GlobalContext.get().get<DatabaseConfiguration>()
-    val database = databaseConfig.toDatabase()
-    guildInfoConnector = GuildInfoConnector(database)
+    guildInfoConnector = org.koin.core.context.GlobalContext.get().get<GuildInfoConnector>()
 
     testGuild = GuildResolver.resolve(env.jda, defaultGuildName)
     generalChannel = ChannelResolver.resolve(testGuild, defaultGeneralChannelName)

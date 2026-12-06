@@ -42,6 +42,7 @@ dependencies {
     // database
     implementation("org.jetbrains.exposed:exposed:0.17.14")
     implementation("mysql:mysql-connector-java:8.0.30")
+    implementation("com.zaxxer:HikariCP:5.1.0")
     
     // coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.4")

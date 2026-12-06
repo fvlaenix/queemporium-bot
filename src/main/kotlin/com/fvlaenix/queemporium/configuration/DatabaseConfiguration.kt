@@ -1,8 +1,8 @@
 package com.fvlaenix.queemporium.configuration
 
 import com.fvlaenix.queemporium.utils.Logging
-import org.jetbrains.exposed.sql.Database
-import org.jetbrains.exposed.sql.transactions.transaction
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
 import java.io.InputStream
 import java.util.*
 import kotlin.io.path.Path
@@ -13,9 +13,12 @@ data class DatabaseConfiguration(
   val driver: String,
   val user: String,
   val password: String,
+  val maximumPoolSize: Int = DEFAULT_MAXIMUM_POOL_SIZE,
 ) {
   companion object {
     private val LOG = Logging.getLogger(DatabaseConfiguration::class.java)
+
+    const val DEFAULT_MAXIMUM_POOL_SIZE = 10
 
     private fun Properties.getSafeProperty(name: String): String =
       getProperty(name) ?: throw IllegalArgumentException("Property $name not found")
@@ -47,24 +50,22 @@ data class DatabaseConfiguration(
         url = properties.getSafeProperty("url"),
         driver = properties.getSafeProperty("driver"),
         user = properties.getSafeProperty("user"),
-        password = properties.getSafeProperty("password")
+        password = properties.getSafeProperty("password"),
+        maximumPoolSize = properties.getProperty("maximumPoolSize")?.toIntOrNull() ?: DEFAULT_MAXIMUM_POOL_SIZE
       )
     }
   }
 
-  fun toDatabase(): Database = Database.connect(
-    url = url,
-    driver = driver,
-    user = user,
-    password = password
-  ).apply {
-    if (!transaction(this) {
-        try {
-          !connection.isClosed
-        } catch (e: Exception) {
-          throw Exception("Test connection failed", e)
-        }
-      })
-      throw Exception("Test connection failed: closed")
-  }
+  /**
+   * Creates the HikariCP connection pool for this configuration. The caller owns the returned data source and must
+   * close it (the DI module does it when Koin stops).
+   */
+  fun createDataSource(): HikariDataSource = HikariDataSource(HikariConfig().apply {
+    poolName = "queemporium-db"
+    jdbcUrl = url
+    driverClassName = driver
+    username = user
+    password = this@DatabaseConfiguration.password
+    maximumPoolSize = this@DatabaseConfiguration.maximumPoolSize
+  })
 }

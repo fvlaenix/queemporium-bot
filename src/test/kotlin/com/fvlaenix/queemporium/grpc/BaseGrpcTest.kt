@@ -145,7 +145,7 @@ abstract class BaseGrpcTest : BaseKoinTest() {
    */
   protected fun getGuildInfoConnector(): GuildInfoConnector {
     val databaseConfig = koin.get<DatabaseConfiguration>()
-    return GuildInfoConnector(databaseConfig.toDatabase())
+    return org.koin.core.context.GlobalContext.get().get<GuildInfoConnector>()
   }
 
   /**

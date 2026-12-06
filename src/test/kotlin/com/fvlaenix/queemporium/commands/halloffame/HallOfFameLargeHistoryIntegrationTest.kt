@@ -91,7 +91,7 @@ class HallOfFameLargeHistoryIntegrationTest : BaseKoinTest() {
       val general = channel(guild, "general")
 
       val databaseConfiguration: DatabaseConfiguration = koin.get()
-      val connector = HallOfFameConnector(databaseConfiguration.toDatabase())
+      val connector = org.koin.core.context.GlobalContext.get().get<HallOfFameConnector>()
 
       hallOfFame.configureHallOfFame("big-guild", "hof", threshold = 5, adminUserId = "admin")
       sendMessage("big-guild", "hof", "admin", "/shogun-sama hall-of-fame oldest 30d")

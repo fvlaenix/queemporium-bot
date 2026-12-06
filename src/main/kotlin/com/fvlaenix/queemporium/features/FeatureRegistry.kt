@@ -11,7 +11,6 @@ import com.fvlaenix.queemporium.commands.halloffame.HallOfFameCommand
 import com.fvlaenix.queemporium.commands.halloffame.SetHallOfFameCommand
 import com.fvlaenix.queemporium.configuration.commands.LongTermEmojiesStoreCommandConfig
 import com.fvlaenix.queemporium.configuration.commands.OnlineEmojiesStoreCommandConfig
-import com.fvlaenix.queemporium.database.ImageMappingConnector
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.koin.dsl.bind
@@ -126,7 +125,7 @@ object FeatureRegistry {
     ) { _ ->
       listOf(
         module {
-          single { AuthorMappingCommand(get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
+          single { AuthorMappingCommand(get(), get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
         }
       )
     },
@@ -156,7 +155,7 @@ object FeatureRegistry {
     ) { _ ->
       listOf(
         module {
-          single { DependentDeleterCommand(get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
+          single { DependentDeleterCommand(get(), get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
         }
       )
     },
@@ -191,6 +190,9 @@ object FeatureRegistry {
               get(),
               get(),
               get(),
+              get(),
+              get(),
+              get(),
               get()
             )
           } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
@@ -209,6 +211,9 @@ object FeatureRegistry {
         module {
           single {
             RevengePicturesCommand(
+              get(),
+              get(),
+              get(),
               get(),
               get(),
               get(),
@@ -235,6 +240,9 @@ object FeatureRegistry {
               get(),
               get(),
               get(),
+              get(),
+              get(),
+              get(),
               get()
             )
           } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
@@ -250,6 +258,11 @@ object FeatureRegistry {
         module {
           single {
             HallOfFameCommand(
+              get(),
+              get(),
+              get(),
+              get(),
+              get(),
               get(),
               get(),
               get(),
@@ -281,6 +294,8 @@ object FeatureRegistry {
               get(),
               get(),
               get(),
+              get(),
+              get(),
               get()
             )
           } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
@@ -293,7 +308,7 @@ object FeatureRegistry {
     ) { _ ->
       listOf(
         module {
-          single { AdventCommand(get(), get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
+          single { AdventCommand(get(), get(), get(), get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
         }
       )
     },
@@ -307,6 +322,8 @@ object FeatureRegistry {
           single { config }
           single {
             OnlineEmojiesStoreCommand(
+              get(),
+              get(),
               get(),
               get(),
               get()
@@ -328,6 +345,8 @@ object FeatureRegistry {
               get(),
               get(),
               get(),
+              get(),
+              get(),
               get()
             )
           } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
@@ -340,7 +359,6 @@ object FeatureRegistry {
     ) { _ ->
       listOf(
         module {
-          single { ImageMappingConnector(get<com.fvlaenix.queemporium.configuration.DatabaseConfiguration>().toDatabase()) }
           single { SendImageCommand(get(), get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
         }
       )

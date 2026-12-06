@@ -1,12 +1,8 @@
 package com.fvlaenix.queemporium.commands.duplicate
 
 import com.fvlaenix.queemporium.commands.MessagesStoreCommand
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
-import com.fvlaenix.queemporium.database.CompressSize
-import com.fvlaenix.queemporium.database.GuildInfoConnector
-import com.fvlaenix.queemporium.database.MessageDataConnector
-import com.fvlaenix.queemporium.database.MessageDuplicateDataConnector
+import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.exception.EXCEPTION_HANDLER
 import com.fvlaenix.queemporium.service.AnswerService
 import com.fvlaenix.queemporium.service.DuplicateImageService
@@ -21,16 +17,18 @@ import net.dv8tion.jda.api.events.session.ReadyEvent
 private val LOG = Logging.getLogger(OnlinePictureCompare::class.java)
 
 class OnlinePictureCompare(
-  databaseConfiguration: DatabaseConfiguration,
+  guildInfoConnector: GuildInfoConnector,
+  messageDataConnector: MessageDataConnector,
+  messageDuplicateDataConnector: MessageDuplicateDataConnector,
+  dependencyConnector: MessageDependencyConnector,
   answerService: AnswerService,
   duplicateImageService: DuplicateImageService,
   coroutineProvider: BotCoroutineProvider,
   private val messagesStoreCommand: MessagesStoreCommand
-) : ReportPictureCommand(databaseConfiguration, answerService, duplicateImageService, coroutineProvider) {
-  private val guildInfoConnector = GuildInfoConnector(databaseConfiguration.toDatabase())
-  private val messageDataConnector = MessageDataConnector(databaseConfiguration.toDatabase())
-  private val messageDuplicateDataConnector = MessageDuplicateDataConnector(databaseConfiguration.toDatabase())
-
+) : ReportPictureCommand(
+  guildInfoConnector, messageDataConnector, messageDuplicateDataConnector, dependencyConnector,
+  answerService, duplicateImageService, coroutineProvider
+) {
   @OptIn(DelicateCoroutinesApi::class)
   private val comparingContext = newFixedThreadPoolContext(10, "Online Compare Image")
   private var compressSize: CompressSize? = null

@@ -2,7 +2,6 @@ package com.fvlaenix.queemporium.commands.emoji
 
 import com.fvlaenix.queemporium.commands.CoroutineListenerAdapter
 import com.fvlaenix.queemporium.commands.MessagesStoreCommand
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.utils.CoroutineUtils.channelTransform
@@ -18,13 +17,11 @@ import kotlin.time.Duration
 private val LOG = Logging.getLogger(AbstractEmojiesStoreCommand::class.java)
 
 abstract class AbstractEmojiesStoreCommand(
-  val databaseConfiguration: DatabaseConfiguration,
+  protected val messageDataConnector: MessageDataConnector,
+  protected val messageEmojiDataConnector: MessageEmojiDataConnector,
+  protected val emojiDataConnector: EmojiDataConnector,
   coroutineProvider: BotCoroutineProvider
 ) : CoroutineListenerAdapter(coroutineProvider) {
-  private val messageDataConnector = MessageDataConnector(databaseConfiguration.toDatabase())
-  private val messageEmojiDataConnector = MessageEmojiDataConnector(databaseConfiguration.toDatabase())
-  private val emojiDataConnector = EmojiDataConnector(databaseConfiguration.toDatabase())
-
   protected suspend fun runOverOld(
     jda: JDA,
     takeDistance: Duration,

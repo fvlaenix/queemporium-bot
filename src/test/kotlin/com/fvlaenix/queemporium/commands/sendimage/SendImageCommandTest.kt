@@ -157,9 +157,7 @@ class SendImageCommandTest : BaseSendImageCommandTest() {
   }
 
   private fun insertImageMapping(key: String, s3Path: String) {
-    val databaseConfig =
-      org.koin.core.context.GlobalContext.get().get<com.fvlaenix.queemporium.configuration.DatabaseConfiguration>()
-    val database = databaseConfig.toDatabase()
+    val database = org.koin.core.context.GlobalContext.get().get<org.jetbrains.exposed.sql.Database>()
     transaction(database) {
       ImageMappingTable.insert {
         it[ImageMappingTable.key] = key

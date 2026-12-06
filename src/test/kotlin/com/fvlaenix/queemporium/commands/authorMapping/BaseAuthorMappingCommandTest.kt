@@ -64,10 +64,9 @@ abstract class BaseAuthorMappingCommandTest : BaseKoinTest() {
 
     fixture.initialize(this@BaseAuthorMappingCommandTest)
 
-    val databaseConfig = org.koin.core.context.GlobalContext.get().get<DatabaseConfiguration>()
-    val database = databaseConfig.toDatabase()
-    guildInfoConnector = GuildInfoConnector(database)
-    authorMappingConnector = CorrectAuthorMappingConnector(database)
+    val database = org.koin.core.context.GlobalContext.get().get<org.jetbrains.exposed.sql.Database>()
+    guildInfoConnector = org.koin.core.context.GlobalContext.get().get<GuildInfoConnector>()
+    authorMappingConnector = org.koin.core.context.GlobalContext.get().get<CorrectAuthorMappingConnector>()
 
     testGuild = GuildResolver.resolve(env.jda, defaultGuildName)
     generalChannel = ChannelResolver.resolve(testGuild, defaultGeneralChannelName)

@@ -7,6 +7,7 @@ import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.coroutine.TestCoroutineProvider
 import com.fvlaenix.queemporium.features.FeatureLoader
 import com.fvlaenix.queemporium.features.FeatureRegistry
+import com.fvlaenix.queemporium.features.SharedModules
 import com.fvlaenix.queemporium.service.AnswerService
 import com.fvlaenix.queemporium.testing.log.LogLevelTestExtension
 import com.fvlaenix.queemporium.testing.trace.ScenarioTestWatcher
@@ -35,7 +36,7 @@ abstract class BaseKoinTest {
 
     val koin = startKoin {
       allowOverride(true)
-      modules(testConfigModule)
+      modules(testConfigModule, SharedModules.databaseModule)
     }.koin
 
     FeatureLoader(koin, FeatureRegistry).load(configBuilder.botConfiguration)

@@ -47,9 +47,7 @@ abstract class BaseAuthorCollectCommandTest : BaseKoinTest() {
     fixture.autoStart = false
     fixture.initialize(this@BaseAuthorCollectCommandTest)
 
-    val databaseConfig = org.koin.core.context.GlobalContext.get().get<DatabaseConfiguration>()
-    val database = databaseConfig.toDatabase()
-    authorDataConnector = AuthorDataConnector(database)
+    authorDataConnector = org.koin.core.context.GlobalContext.get().get<AuthorDataConnector>()
 
     testGuild = GuildResolver.resolve(env.jda, defaultGuildName)
 

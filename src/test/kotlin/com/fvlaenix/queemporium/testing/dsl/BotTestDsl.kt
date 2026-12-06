@@ -224,29 +224,29 @@ class BotTestSetupContext(
   private val parentContext: BotTestContext
 ) {
   val emojiDataConnector: EmojiDataConnector by lazy {
-    EmojiDataConnector(databaseConfig.toDatabase())
+    org.koin.core.context.GlobalContext.get().get<EmojiDataConnector>()
   }
 
   val messageEmojiDataConnector: MessageEmojiDataConnector by lazy {
-    MessageEmojiDataConnector(databaseConfig.toDatabase())
+    org.koin.core.context.GlobalContext.get().get<MessageEmojiDataConnector>()
   }
 
   val messageDuplicateDataConnector: MessageDuplicateDataConnector by lazy {
-    MessageDuplicateDataConnector(databaseConfig.toDatabase())
+    org.koin.core.context.GlobalContext.get().get<MessageDuplicateDataConnector>()
   }
 
   val hallOfFameConnector: HallOfFameConnector by lazy {
-    HallOfFameConnector(databaseConfig.toDatabase())
+    org.koin.core.context.GlobalContext.get().get<HallOfFameConnector>()
   }
 
   val messageDependencyConnector: MessageDependencyConnector by lazy {
-    MessageDependencyConnector(databaseConfig.toDatabase())
+    org.koin.core.context.GlobalContext.get().get<MessageDependencyConnector>()
   }
 
   private val hallOfFameDsl by lazy { HallOfFameDsl(this) }
   private val duplicatesDsl by lazy { DuplicateDsl(this) }
   val adventDataConnector: AdventDataConnector by lazy {
-    AdventDataConnector(databaseConfig.toDatabase())
+    org.koin.core.context.GlobalContext.get().get<AdventDataConnector>()
   }
 
   private val adventDsl by lazy { AdventDsl(this) }
@@ -400,17 +400,17 @@ fun BaseKoinTest.testBot(block: BotTestContext.() -> Unit) = runTest {
   val databaseConfig: DatabaseConfiguration = org.koin.core.context.GlobalContext.get().get()
   context.databaseConfig = databaseConfig
 
-  val messageDataConnector = MessageDataConnector(databaseConfig.toDatabase())
+  val messageDataConnector = org.koin.core.context.GlobalContext.get().get<MessageDataConnector>()
   context.messageDataConnector = messageDataConnector
 
   autoPopulateMessageData(envWithTime, messageDataConnector)
 
   // Automatically populate author data into the database
-  val authorDataConnector = AuthorDataConnector(databaseConfig.toDatabase())
+  val authorDataConnector = org.koin.core.context.GlobalContext.get().get<AuthorDataConnector>()
   autoPopulateAuthorData(envWithTime, authorDataConnector)
 
   // Automatically populate emoji/reaction data into the database
-  val emojiDataConnector = EmojiDataConnector(databaseConfig.toDatabase())
+  val emojiDataConnector = org.koin.core.context.GlobalContext.get().get<EmojiDataConnector>()
   autoPopulateEmojiData(envWithTime, emojiDataConnector)
 
   val setupContext = BotTestSetupContext(
@@ -475,17 +475,17 @@ class BotTestFixture(private val context: BotTestContext) {
     val databaseConfig: DatabaseConfiguration = org.koin.core.context.GlobalContext.get().get()
     context.databaseConfig = databaseConfig
 
-    val messageDataConnector = MessageDataConnector(databaseConfig.toDatabase())
+    val messageDataConnector = org.koin.core.context.GlobalContext.get().get<MessageDataConnector>()
     context.messageDataConnector = messageDataConnector
 
     autoPopulateMessageData(envWithTime, messageDataConnector)
 
     // Automatically populate author data into the database
-    val authorDataConnector = AuthorDataConnector(databaseConfig.toDatabase())
+    val authorDataConnector = org.koin.core.context.GlobalContext.get().get<AuthorDataConnector>()
     autoPopulateAuthorData(envWithTime, authorDataConnector)
 
     // Automatically populate emoji/reaction data into the database
-    val emojiDataConnector = EmojiDataConnector(databaseConfig.toDatabase())
+    val emojiDataConnector = org.koin.core.context.GlobalContext.get().get<EmojiDataConnector>()
     autoPopulateEmojiData(envWithTime, emojiDataConnector)
 
     val setupCtx = BotTestSetupContext(

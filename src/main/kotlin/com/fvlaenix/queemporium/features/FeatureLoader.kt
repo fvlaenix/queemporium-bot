@@ -9,6 +9,7 @@ import com.fvlaenix.queemporium.service.DuplicateImageService
 import com.fvlaenix.queemporium.service.S3FileService
 import com.fvlaenix.queemporium.service.SearchService
 import com.fvlaenix.queemporium.utils.Logging
+import org.jetbrains.exposed.sql.Database
 import org.koin.core.Koin
 import org.koin.core.context.loadKoinModules
 import org.koin.core.module.Module
@@ -33,7 +34,12 @@ class FeatureLoader(
       enabledKeys.add(key)
       definition.requiredSharedModules
         .filter { shouldLoadSharedModule(it) }
-        .forEach { modulesToLoad.add(it) }
+        .forEach {
+          if (it === SharedModules.databaseModule && koin.getOrNull<DatabaseConfiguration>() == null) {
+            modulesToLoad.add(SharedModules.databaseConfigModule)
+          }
+          modulesToLoad.add(it)
+        }
       modulesToLoad.addAll(definition.modules(toggle))
     }
 
@@ -49,7 +55,7 @@ class FeatureLoader(
   private fun shouldLoadSharedModule(module: Module): Boolean =
     when (module) {
       SharedModules.coreModule -> koin.getOrNull<BotCoroutineProvider>() == null || koin.getOrNull<AnswerService>() == null
-      SharedModules.databaseModule -> koin.getOrNull<DatabaseConfiguration>() == null
+      SharedModules.databaseModule -> koin.getOrNull<Database>() == null
       SharedModules.duplicateImageModule -> koin.getOrNull<DuplicateImageService>() == null &&
           koin.getOrNull<DuplicateImageServiceConfig>() == null
 

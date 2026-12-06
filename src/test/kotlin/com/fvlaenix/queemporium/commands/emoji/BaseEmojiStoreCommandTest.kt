@@ -78,11 +78,9 @@ abstract class BaseEmojiStoreCommandTest : BaseKoinTest() {
     fixture.autoStart = autoStartEnvironment
     fixture.initialize(this@BaseEmojiStoreCommandTest)
 
-    val databaseConfig = org.koin.core.context.GlobalContext.get().get<DatabaseConfiguration>()
-    val database = databaseConfig.toDatabase()
-    messageDataConnector = MessageDataConnector(database)
-    messageEmojiDataConnector = MessageEmojiDataConnector(database)
-    emojiDataConnector = EmojiDataConnector(database)
+    messageDataConnector = org.koin.core.context.GlobalContext.get().get<MessageDataConnector>()
+    messageEmojiDataConnector = org.koin.core.context.GlobalContext.get().get<MessageEmojiDataConnector>()
+    emojiDataConnector = org.koin.core.context.GlobalContext.get().get<EmojiDataConnector>()
 
     testGuild = GuildResolver.resolve(env.jda, defaultGuildName)
     generalChannel = ChannelResolver.resolve(testGuild, defaultGeneralChannelName)

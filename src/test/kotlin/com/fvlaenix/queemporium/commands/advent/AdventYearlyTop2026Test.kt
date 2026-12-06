@@ -1,6 +1,5 @@
 package com.fvlaenix.queemporium.commands.advent
 
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.features.FeatureKeys
 import com.fvlaenix.queemporium.koin.BaseKoinTest
 import com.fvlaenix.queemporium.testing.dsl.testBot
@@ -88,7 +87,7 @@ class AdventYearlyTop2026Test : BaseKoinTest() {
         }
 
         expect("schedule spans 2026-12-01 00:00 UTC .. 2027-01-01 00:00 UTC and comes from the 2025-12..2026-12 top") {
-          val connector = AdventDataConnector(koin.get<DatabaseConfiguration>().toDatabase())
+          val connector = koin.get<AdventDataConnector>()
           val entries = connector.getAdvents().sortedBy { it.epoch }
           assertEquals(31, entries.size)
           assertEquals(Instant.parse("2026-12-01T00:00:00Z").toEpochMilli(), entries.first().epoch)

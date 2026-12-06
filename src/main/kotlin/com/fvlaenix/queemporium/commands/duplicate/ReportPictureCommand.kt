@@ -1,7 +1,6 @@
 package com.fvlaenix.queemporium.commands.duplicate
 
 import com.fvlaenix.queemporium.commands.CoroutineListenerAdapter
-import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.service.AnswerService
@@ -16,16 +15,15 @@ import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel
 import kotlin.coroutines.coroutineContext
 
 abstract class ReportPictureCommand(
-  databaseConfiguration: DatabaseConfiguration,
+  protected val guildInfoConnector: GuildInfoConnector,
+  protected val messageDataConnector: MessageDataConnector,
+  protected val messageDuplicateDataConnector: MessageDuplicateDataConnector,
+  protected val dependencyConnector: MessageDependencyConnector,
   private val answerService: AnswerService,
   protected val duplicateImageService: DuplicateImageService,
   coroutineProvider: BotCoroutineProvider
 ) : CoroutineListenerAdapter(coroutineProvider) {
   private val reportLog = Logging.getLogger(javaClass)
-  private val guildInfoConnector = GuildInfoConnector(databaseConfiguration.toDatabase())
-  private val messageDataConnector = MessageDataConnector(databaseConfiguration.toDatabase())
-  private val messageDuplicateDataConnector = MessageDuplicateDataConnector(databaseConfiguration.toDatabase())
-  private val dependencyConnector = MessageDependencyConnector(databaseConfiguration.toDatabase())
 
   suspend fun getMessage(compressSize: CompressSize, message: Message) {
     if (message.author.isSystem) return

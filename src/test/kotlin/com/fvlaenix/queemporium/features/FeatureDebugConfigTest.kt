@@ -40,6 +40,7 @@ class FeatureDebugConfigTest {
         single { mockk<BotCoroutineProvider>(relaxed = true) }
         single { Clock.systemUTC() }
       })
+      modules(SharedModules.databaseModule)
       modules(modules)
     }
 
@@ -68,6 +69,7 @@ class FeatureDebugConfigTest {
         single { mockk<BotCoroutineProvider>(relaxed = true) }
         single { Clock.systemUTC() }
       })
+      modules(SharedModules.databaseModule)
       modules(modules)
     }
 
