@@ -1,7 +1,6 @@
 package com.fvlaenix.queemporium.testing.dsl
 
 import com.fvlaenix.queemporium.commands.advent.AdventCommand
-import com.fvlaenix.queemporium.commands.advent.AdventData
 import com.fvlaenix.queemporium.testing.fixture.awaitAll
 import com.fvlaenix.queemporium.testing.trace.ScenarioTraceCollector
 import io.mockk.every
@@ -82,7 +81,7 @@ class AdventDsl(
   }
 
   /**
-   * Replacement for the old `scheduleMultipleEntries`: [count] entries, the first at [start], then one every
+   * [count] entries, the first at [start], then one every
    * [interval] (the last one at `start + interval * (count - 1)`). The command works with minute precision,
    * so both must be whole minutes. [year] picks the 01-12-(year-1) .. 01-12-year window of messages; by default
    * it comes from the clock, like in production.
@@ -191,98 +190,6 @@ class AdventDsl(
       verify()
     }
     return result
-  }
-
-  /**
-   * Writes entries straight into `AdventDataConnector`, bypassing the command (no parsing, no admin check, no top
-   * query, descriptions are made up by the test).
-   *
-   * Migration (QUEEMPORIUM-2): give the fixture messages different numbers of reactions
-   * ([adventMessage]), then call [configureViaCommand]; the posts are then announced with the
-   * command's own texts, so assert with [expectEntryPosted] (which message was forwarded) instead of the
-   * old custom descriptions. Keep the connector for reading the state only.
-   */
-  @Deprecated(
-    "Seeds the Advent queue through the connector. Send the real command instead: " +
-        "advent.configureViaCommand(guildId, postChannelId, start = ..., interval = ..., count = ...)",
-    ReplaceWith("configureViaCommand(guildId, postChannelId, start = TODO(), interval = TODO(), count = entries.size)")
-  )
-  fun scheduleEntries(
-    guildId: String,
-    postChannelId: String,
-    entries: List<Triple<String, String, Instant>>,
-    restartLoop: Boolean = true
-  ) {
-    ScenarioTraceCollector.logDslAction(
-      mapOf(
-        "action" to "advent.scheduleEntries",
-        "guildId" to guildId,
-        "postChannelId" to postChannelId,
-        "entries" to entries.map {
-          mapOf(
-            "messageId" to it.first,
-            "description" to it.second,
-            "epoch" to it.third.toEpochMilli()
-          )
-        },
-        "restartLoop" to restartLoop
-      )
-    )
-
-    val adventDataList = entries.map { (messageId, description, revealTime) ->
-      AdventData(
-        messageId = messageId,
-        messageDescription = description,
-        guildPostId = setupContext.guild(guildId).id,
-        channelPostId = setupContext.channel(guildId, postChannelId).id,
-        epoch = revealTime.toEpochMilli(),
-        isRevealed = false
-      )
-    }
-
-    runBlocking { adventDataConnector.initializeAdvent(adventDataList) }
-
-    ScenarioTraceCollector.logDslDbCheck(
-      mapOf(
-        "check" to "adventData.initialize",
-        "inserted" to adventDataList.size,
-        "total" to runBlocking { adventDataConnector.getAdvents() }.size
-      )
-    )
-
-    if (restartLoop) {
-      restartAdventLoop()
-      val timeController = envWithTime.timeController
-      if (timeController != null) {
-        val currentTime = timeController.getCurrentTime()
-        val hasOnlyFutureEntries = adventDataList.all { it.epoch > currentTime.toEpochMilli() }
-        if (hasOnlyFutureEntries) {
-          runBlocking { envWithTime.awaitAll() }
-        }
-      }
-    }
-  }
-
-  /** See [scheduleEntries] for the migration steps. */
-  @Deprecated(
-    "Seeds the Advent queue through the connector. Send the real command instead: " +
-        "advent.configureViaCommand(guildId, postChannelId, start = startTime, interval = interval, count = entries.size)",
-    ReplaceWith("configureViaCommand(guildId, postChannelId, start = startTime, interval = interval, count = entries.size)")
-  )
-  fun scheduleMultipleEntries(
-    guildId: String,
-    postChannelId: String,
-    entries: List<Pair<String, String>>,
-    startTime: Instant,
-    interval: Duration,
-    restartLoop: Boolean = true
-  ) {
-    val triples = entries.mapIndexed { index, (messageId, description) ->
-      val revealTime = startTime.plusMillis(interval.inWholeMilliseconds * index)
-      Triple(messageId, description, revealTime)
-    }
-    @Suppress("DEPRECATION")
-    scheduleEntries(guildId, postChannelId, triples, restartLoop)
   }
 
   suspend fun advanceToNextReveal() {
