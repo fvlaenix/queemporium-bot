@@ -1,0 +1,51 @@
+name: CI
+
+# Build, tests and lint for pull requests. This workflow never publishes anything and uses no secrets;
+# the Docker image is published only by docker-image.yml on push to master.
+on:
+  pull_request:
+    branches: [ "master" ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      # `check` includes tests and ktlintCheck (soft mode: new violations are printed, the build does not fail).
+      - name: Build, test and lint
+        run: |
+          set -o pipefail
+          mkdir -p build/ci
+          ./gradlew build check jar --console=plain --no-daemon | tee build/ci/gradle.log
+
+      - name: Upload test and lint reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            build/ci/gradle.log
+            build/reports/tests/test/**
+            build/test-results/test/**
+            build/reports/ktlint/**
+          retention-days: 7
