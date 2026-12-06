@@ -1,11 +1,11 @@
 package com.fvlaenix.queemporium.commands.duplicate
 
-import com.fvlaenix.queemporium.commands.MessagesStoreCommand
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.exception.EXCEPTION_HANDLER
 import com.fvlaenix.queemporium.service.AnswerService
 import com.fvlaenix.queemporium.service.DuplicateImageService
+import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.utils.Logging
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.launchIn
@@ -29,7 +29,7 @@ class OnlinePictureCompare(
   answerService: AnswerService,
   duplicateImageService: DuplicateImageService,
   coroutineProvider: BotCoroutineProvider,
-  private val messagesStoreCommand: MessagesStoreCommand
+  private val messageEventStream: MessageEventStream
 ) : ReportPictureCommand(
   guildInfoConnector, messageDataConnector, messageDuplicateDataConnector, dependencyConnector,
   answerService, duplicateImageService, coroutineProvider
@@ -53,7 +53,7 @@ class OnlinePictureCompare(
       LOG.warn("Duplicate images service is unavailable, picture comparison is off until it comes back")
     }
 
-    receivedCollectorJob = messagesStoreCommand.received
+    receivedCollectorJob = messageEventStream.received
       .onEach { receivedEvent ->
         coroutineProvider.mainScope.launch(coroutineProvider.botPool) {
           try {
@@ -67,7 +67,7 @@ class OnlinePictureCompare(
       }
       .launchIn(flowCollectorScope)
 
-    deletedCollectorJob = messagesStoreCommand.deleted
+    deletedCollectorJob = messageEventStream.deleted
       .onEach { deleteEvent ->
         coroutineProvider.mainScope.launch(coroutineProvider.botPool) {
           try {

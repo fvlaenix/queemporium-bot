@@ -5,7 +5,6 @@ import com.fvlaenix.queemporium.commands.advent.AdventDataConnector
 import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.configuration.S3Configuration
 import com.fvlaenix.queemporium.database.*
-import com.fvlaenix.queemporium.di.coreServiceModule
 import com.fvlaenix.queemporium.di.duplicateImageServiceModule
 import com.fvlaenix.queemporium.service.S3FileService
 import com.fvlaenix.queemporium.service.S3FileServiceImpl
@@ -18,12 +17,11 @@ import org.koin.dsl.module
 import org.koin.dsl.onClose
 import javax.sql.DataSource
 
+/**
+ * Modules shared by several features. Core services (coroutine provider, answer service, clock) are not here: the host
+ * loads `coreServiceModule` before the features.
+ */
 object SharedModules {
-  val coreModule = module {
-    includes(coreServiceModule)
-    single<java.time.Clock> { java.time.Clock.systemUTC() }
-  }
-
   /**
    * Loads [DatabaseConfiguration] from the application config. Kept apart from [databaseModule] so that tests (or any
    * other caller) can provide their own configuration and still get the pooled [Database] and connectors.

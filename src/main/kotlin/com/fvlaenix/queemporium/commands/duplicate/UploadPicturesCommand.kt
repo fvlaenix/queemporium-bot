@@ -1,10 +1,10 @@
 package com.fvlaenix.queemporium.commands.duplicate
 
-import com.fvlaenix.queemporium.commands.MessagesStoreCommand
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.service.AnswerService
 import com.fvlaenix.queemporium.service.DuplicateImageService
+import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.utils.CoroutineUtils
 import kotlinx.coroutines.withContext
 import net.dv8tion.jda.api.events.session.ReadyEvent
@@ -18,7 +18,7 @@ class UploadPicturesCommand(
   answerService: AnswerService,
   duplicateImageService: DuplicateImageService,
   coroutineProvider: BotCoroutineProvider,
-  private val messagesStoreCommand: MessagesStoreCommand
+  private val messageEventStream: MessageEventStream
 ) : ReportPictureCommand(
   guildInfoConnector, messageDataConnector, messageDuplicateDataConnector, dependencyConnector,
   answerService, duplicateImageService, coroutineProvider
@@ -26,7 +26,7 @@ class UploadPicturesCommand(
   override suspend fun onReadySuspend(event: ReadyEvent) {
     val compressSize = duplicateImageService.checkServerAliveness(event) ?: return
 
-    val messageStoreService = messagesStoreCommand.messageStoreService.await()
+    val messageStoreService = messageEventStream.messageStoreService.await()
     messageStoreService.registerConsumer()
     try {
       scanChannelsOldestFirst(messageStoreService, "UploadPictures", takeWhile = { true }) { message ->

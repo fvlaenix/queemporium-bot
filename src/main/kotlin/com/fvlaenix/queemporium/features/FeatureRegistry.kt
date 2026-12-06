@@ -8,12 +8,17 @@ import com.fvlaenix.queemporium.commands.duplicate.UploadPicturesCommand
 import com.fvlaenix.queemporium.commands.emoji.LongTermEmojiesStoreCommand
 import com.fvlaenix.queemporium.commands.emoji.OnlineEmojiesStoreCommand
 import com.fvlaenix.queemporium.commands.halloffame.HallOfFameCommand
+import com.fvlaenix.queemporium.commands.halloffame.HallOfFameOldestCommand
 import com.fvlaenix.queemporium.commands.halloffame.HallOfFameService
 import com.fvlaenix.queemporium.commands.halloffame.SetHallOfFameCommand
 import com.fvlaenix.queemporium.configuration.commands.LongTermEmojiesStoreCommandConfig
 import com.fvlaenix.queemporium.configuration.commands.OnlineEmojiesStoreCommandConfig
+import com.fvlaenix.queemporium.service.MessageEventStream
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import net.dv8tion.jda.api.hooks.ListenerAdapter
+import org.koin.core.module.Module
+import org.koin.core.scope.Scope
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
@@ -42,331 +47,141 @@ object FeatureKeys {
   const val SEND_IMAGE = "send-image"
 }
 
+/** A module with one singleton [T] that is also registered as a [ListenerAdapter], so the bot picks it up. */
+private inline fun <reified T : ListenerAdapter> listenerModule(noinline create: Scope.() -> T): Module = module {
+  single<T> { create() } bind ListenerAdapter::class
+}
+
+private val DATABASE = listOf(SharedModules.databaseModule)
+private val DATABASE_AND_DUPLICATE_IMAGES = listOf(SharedModules.databaseModule, SharedModules.duplicateImageModule)
+
+/**
+ * All features of the bot. Core services (coroutine provider, answer service, clock) are provided by the host, so
+ * features list only the shared modules they add on top.
+ *
+ * Features whose commands read another feature's services must list that feature in `dependsOn`: the loader then
+ * fails at start with "feature X requires Y" instead of Koin failing on the first use. Dependent commands take the
+ * needed service (e.g. [MessageEventStream], [HallOfFameService]) from Koin, never another command.
+ */
 object FeatureRegistry {
   val definitions: Map<String, FeatureDefinition> = listOf(
-    FeatureDefinition(
-      key = FeatureKeys.DEBUG,
-      requiredSharedModules = listOf(SharedModules.coreModule)
-    ) { _ ->
-      listOf(
-        module {
-          single { DebugCommand(get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+    FeatureDefinition(key = FeatureKeys.DEBUG) { _ ->
+      listOf(listenerModule { DebugCommand(get()) })
     },
-    FeatureDefinition(
-      key = FeatureKeys.PING,
-      requiredSharedModules = listOf(SharedModules.coreModule)
-    ) { _ ->
-      listOf(
-        module {
-          single { PingCommand(get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+    FeatureDefinition(key = FeatureKeys.PING) { _ ->
+      listOf(listenerModule { PingCommand(get(), get()) })
     },
-    FeatureDefinition(
-      key = FeatureKeys.PERMISSIONS_INFO,
-      requiredSharedModules = listOf(SharedModules.coreModule)
-    ) { _ ->
-      listOf(
-        module {
-          single { PermissionsInfoCommand(get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+    FeatureDefinition(key = FeatureKeys.PERMISSIONS_INFO) { _ ->
+      listOf(listenerModule { PermissionsInfoCommand(get(), get()) })
     },
-    FeatureDefinition(
-      key = FeatureKeys.LOGGER,
-      requiredSharedModules = listOf(SharedModules.coreModule)
-    ) { _ ->
-      listOf(
-        module {
-          single { LoggerMessageCommand(get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+    FeatureDefinition(key = FeatureKeys.LOGGER) { _ ->
+      listOf(listenerModule { LoggerMessageCommand(get()) })
     },
     FeatureDefinition(
       key = FeatureKeys.SEARCH,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.searchModule)
+      requiredSharedModules = listOf(SharedModules.searchModule)
     ) { _ ->
-      listOf(
-        module {
-          single { SearchCommand(get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+      listOf(listenerModule { SearchCommand(get(), get(), get()) })
     },
-    FeatureDefinition(
-      key = FeatureKeys.PIXIV_DETECTOR,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
-    ) { _ ->
-      listOf(
-        module {
-          single {
-            PixivCompressedDetectorCommand(
-              get(),
-              get(),
-              get()
-            )
-          } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+    FeatureDefinition(key = FeatureKeys.PIXIV_DETECTOR, requiredSharedModules = DATABASE) { _ ->
+      listOf(listenerModule { PixivCompressedDetectorCommand(get(), get(), get()) })
     },
-    FeatureDefinition(
-      key = FeatureKeys.AUTHOR_COLLECT,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
-    ) { _ ->
-      listOf(
-        module {
-          single { AuthorCollectCommand(get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+    FeatureDefinition(key = FeatureKeys.AUTHOR_COLLECT, requiredSharedModules = DATABASE) { _ ->
+      listOf(listenerModule { AuthorCollectCommand(get(), get()) })
     },
-    FeatureDefinition(
-      key = FeatureKeys.AUTHOR_MAPPING,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
-    ) { _ ->
-      listOf(
-        module {
-          single { AuthorMappingCommand(get(), get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+    FeatureDefinition(key = FeatureKeys.AUTHOR_MAPPING, requiredSharedModules = DATABASE) { _ ->
+      listOf(listenerModule { AuthorMappingCommand(get(), get(), get(), get()) })
     },
-    FeatureDefinition(
-      key = FeatureKeys.EXCLUDE_CHANNEL,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
-    ) { _ ->
-      listOf(
-        module {
-          single { ExcludeChannelCommand(get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+    FeatureDefinition(key = FeatureKeys.EXCLUDE_CHANNEL, requiredSharedModules = DATABASE) { _ ->
+      listOf(listenerModule { ExcludeChannelCommand(get(), get(), get()) })
     },
-    FeatureDefinition(
-      key = FeatureKeys.MESSAGES_STORE,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
-    ) { _ ->
+    // Persists messages and publishes them through MessageEventStream for the features that depend on it.
+    FeatureDefinition(key = FeatureKeys.MESSAGES_STORE, requiredSharedModules = DATABASE) { _ ->
       listOf(
-        module {
-          single { MessagesStoreCommand(get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
+        module { single { MessageEventStream() } },
+        listenerModule { MessagesStoreCommand(get(), get(), get()) }
       )
     },
     FeatureDefinition(
       key = FeatureKeys.DEPENDENT_DELETER,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
+      requiredSharedModules = DATABASE,
+      dependsOn = listOf(FeatureKeys.MESSAGES_STORE)
     ) { _ ->
-      listOf(
-        module {
-          single { DependentDeleterCommand(get(), get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+      listOf(listenerModule { DependentDeleterCommand(get(), get(), get(), get()) })
     },
-    FeatureDefinition(
-      key = FeatureKeys.SET_DUPLICATE_CHANNEL,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
-    ) { _ ->
-      listOf(
-        module {
-          single {
-            SetDuplicateChannelCommand(
-              get(),
-              get(),
-              get()
-            )
-          } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+    FeatureDefinition(key = FeatureKeys.SET_DUPLICATE_CHANNEL, requiredSharedModules = DATABASE) { _ ->
+      listOf(listenerModule { SetDuplicateChannelCommand(get(), get(), get()) })
     },
     FeatureDefinition(
       key = FeatureKeys.UPLOAD_PICTURES,
-      requiredSharedModules = listOf(
-        SharedModules.coreModule,
-        SharedModules.databaseModule,
-        SharedModules.duplicateImageModule
-      )
+      requiredSharedModules = DATABASE_AND_DUPLICATE_IMAGES,
+      dependsOn = listOf(FeatureKeys.MESSAGES_STORE)
     ) { _ ->
-      listOf(
-        module {
-          single {
-            UploadPicturesCommand(
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get()
-            )
-          } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+      listOf(listenerModule { UploadPicturesCommand(get(), get(), get(), get(), get(), get(), get(), get()) })
     },
     FeatureDefinition(
       key = FeatureKeys.REVENGE_PICTURES,
-      requiredSharedModules = listOf(
-        SharedModules.coreModule,
-        SharedModules.databaseModule,
-        SharedModules.duplicateImageModule
-      )
+      requiredSharedModules = DATABASE_AND_DUPLICATE_IMAGES,
+      dependsOn = listOf(FeatureKeys.MESSAGES_STORE)
     ) { _ ->
-      listOf(
-        module {
-          single {
-            RevengePicturesCommand(
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get()
-            )
-          } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+      listOf(listenerModule { RevengePicturesCommand(get(), get(), get(), get(), get(), get(), get(), get()) })
     },
     FeatureDefinition(
       key = FeatureKeys.ONLINE_COMPARE,
-      requiredSharedModules = listOf(
-        SharedModules.coreModule,
-        SharedModules.databaseModule,
-        SharedModules.duplicateImageModule
-      )
+      requiredSharedModules = DATABASE_AND_DUPLICATE_IMAGES,
+      dependsOn = listOf(FeatureKeys.MESSAGES_STORE)
     ) { _ ->
-      listOf(
-        module {
-          single {
-            OnlinePictureCompare(
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get()
-            )
-          } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+      listOf(listenerModule { OnlinePictureCompare(get(), get(), get(), get(), get(), get(), get(), get()) })
     },
-    FeatureDefinition(
-      key = FeatureKeys.HALL_OF_FAME,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
-    ) { toggle ->
+    FeatureDefinition(key = FeatureKeys.HALL_OF_FAME, requiredSharedModules = DATABASE) { toggle ->
       val debug = toggle.params["debug"]?.jsonPrimitive?.booleanOrNull ?: false
       listOf(
         module {
-          single {
-            HallOfFameService(
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              debug
-            )
-          }
-          single { HallOfFameCommand(get(), get(), debug) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
+          single { HallOfFameService(get(), get(), get(), get(), get(), get(), get(), get(), get(), debug) }
+        },
+        listenerModule { HallOfFameCommand(get(), get(), debug) }
       )
     },
-    FeatureDefinition(
-      key = FeatureKeys.SET_HALL_OF_FAME,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
-    ) { _ ->
-      listOf(
-        module {
-          single { SetHallOfFameCommand(get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+    FeatureDefinition(key = FeatureKeys.SET_HALL_OF_FAME, requiredSharedModules = DATABASE) { _ ->
+      listOf(listenerModule { SetHallOfFameCommand(get(), get(), get()) })
     },
-    FeatureDefinition(
-      key = FeatureKeys.HALL_OF_FAME_OLDEST,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
-    ) { _ ->
-      listOf(
-        module {
-          single {
-            com.fvlaenix.queemporium.commands.halloffame.HallOfFameOldestCommand(
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get()
-            )
-          } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+    FeatureDefinition(key = FeatureKeys.HALL_OF_FAME_OLDEST, requiredSharedModules = DATABASE) { _ ->
+      listOf(listenerModule { HallOfFameOldestCommand(get(), get(), get(), get(), get(), get()) })
     },
-    FeatureDefinition(
-      key = FeatureKeys.ADVENT,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
-    ) { _ ->
-      listOf(
-        module {
-          single { AdventCommand(get(), get(), get(), get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+    FeatureDefinition(key = FeatureKeys.ADVENT, requiredSharedModules = DATABASE) { _ ->
+      listOf(listenerModule { AdventCommand(get(), get(), get(), get(), get(), get()) })
     },
     FeatureDefinition(
       key = FeatureKeys.ONLINE_EMOJI,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
+      requiredSharedModules = DATABASE,
+      dependsOn = listOf(FeatureKeys.MESSAGES_STORE),
+      // Without hall-of-fame, reactions are still stored but do not trigger Hall of Fame posting
+      optionalDependsOn = listOf(FeatureKeys.HALL_OF_FAME)
     ) { toggle ->
       val config = OnlineEmojiesStoreCommandConfig.fromParams(toggle.params)
       listOf(
-        module {
-          single { config }
-          single {
-            OnlineEmojiesStoreCommand(
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              getOrNull()
-            )
-          } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
+        module { single { config } },
+        listenerModule {
+          OnlineEmojiesStoreCommand(get(), get(), get(), get(), get(), get(), getOrNull<HallOfFameService>())
         }
       )
     },
     FeatureDefinition(
       key = FeatureKeys.LONG_TERM_EMOJI,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule)
+      requiredSharedModules = DATABASE,
+      dependsOn = listOf(FeatureKeys.MESSAGES_STORE)
     ) { toggle ->
       val config = LongTermEmojiesStoreCommandConfig.fromParams(toggle.params)
       listOf(
-        module {
-          single { config }
-          single {
-            LongTermEmojiesStoreCommand(
-              get(),
-              get(),
-              get(),
-              get(),
-              get(),
-              get()
-            )
-          } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
+        module { single { config } },
+        listenerModule { LongTermEmojiesStoreCommand(get(), get(), get(), get(), get(), get()) }
       )
     },
     FeatureDefinition(
       key = FeatureKeys.SEND_IMAGE,
-      requiredSharedModules = listOf(SharedModules.coreModule, SharedModules.databaseModule, SharedModules.s3Module)
+      requiredSharedModules = listOf(SharedModules.databaseModule, SharedModules.s3Module)
     ) { _ ->
-      listOf(
-        module {
-          single { SendImageCommand(get(), get(), get(), get()) } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
-        }
-      )
+      listOf(listenerModule { SendImageCommand(get(), get(), get(), get()) })
     }
   ).associateBy { it.key }
 }

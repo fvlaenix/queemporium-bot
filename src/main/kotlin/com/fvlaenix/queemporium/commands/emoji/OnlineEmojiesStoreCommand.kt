@@ -1,9 +1,9 @@
 package com.fvlaenix.queemporium.commands.emoji
 
-import com.fvlaenix.queemporium.commands.MessagesStoreCommand
 import com.fvlaenix.queemporium.commands.halloffame.HallOfFameService
 import com.fvlaenix.queemporium.configuration.commands.OnlineEmojiesStoreCommandConfig
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
+import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.utils.Logging
 import net.dv8tion.jda.api.events.message.react.MessageReactionAddEvent
@@ -20,11 +20,11 @@ class OnlineEmojiesStoreCommand(
   emojiDataConnector: EmojiDataConnector,
   private val config: OnlineEmojiesStoreCommandConfig,
   coroutineProvider: BotCoroutineProvider,
-  messagesStoreCommand: MessagesStoreCommand,
+  messageEventStream: MessageEventStream,
   /** Present only when the hall-of-fame feature is enabled. */
   private val hallOfFameService: HallOfFameService? = null
 ) : AbstractEmojiesStoreCommand(
-  messageDataConnector, messageEmojiDataConnector, emojiDataConnector, messagesStoreCommand, coroutineProvider
+  messageDataConnector, messageEmojiDataConnector, emojiDataConnector, messageEventStream, coroutineProvider
 ) {
   override suspend fun onReadySuspend(event: ReadyEvent) {
     while (true) {

@@ -1,9 +1,9 @@
 package com.fvlaenix.queemporium.commands.emoji
 
 import com.fvlaenix.queemporium.commands.CoroutineListenerAdapter
-import com.fvlaenix.queemporium.commands.MessagesStoreCommand
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
+import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.utils.CoroutineUtils.channelTransform
 import com.fvlaenix.queemporium.utils.Logging
 import kotlinx.coroutines.coroutineScope
@@ -17,7 +17,7 @@ abstract class AbstractEmojiesStoreCommand(
   protected val messageDataConnector: MessageDataConnector,
   protected val messageEmojiDataConnector: MessageEmojiDataConnector,
   protected val emojiDataConnector: EmojiDataConnector,
-  protected val messagesStoreCommand: MessagesStoreCommand,
+  protected val messageEventStream: MessageEventStream,
   coroutineProvider: BotCoroutineProvider
 ) : CoroutineListenerAdapter(coroutineProvider) {
 
@@ -70,7 +70,7 @@ abstract class AbstractEmojiesStoreCommand(
       message.timeCreated.toEpochSecond() + takeDistance.inWholeSeconds > startTime
     }
 
-    val messageStoreService = messagesStoreCommand.messageStoreService.await()
+    val messageStoreService = messageEventStream.messageStoreService.await()
     messageStoreService.registerConsumer()
 
     try {

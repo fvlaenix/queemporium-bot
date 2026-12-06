@@ -109,6 +109,19 @@ Current keys from `FeatureRegistry`:
 - `long-term-emoji-store`
 - `send-image`
 
+### Feature dependencies
+
+Some features use services provided by other features, so they must be enabled together. If a required feature is
+missing or has `enabled: false`, the bot does not start and logs which feature needs which, for example:
+`feature 'online-picture-compare' requires feature 'messages-store', which is not enabled`.
+
+| Feature | Requires |
+|---------|----------|
+| `dependent-deleter`, `upload-pictures`, `revenge-pictures`, `online-picture-compare`, `online-emoji-store`, `long-term-emoji-store` | `messages-store` |
+
+Optional: `online-emoji-store` also triggers Hall of Fame posting when `hall-of-fame` is enabled; without it reactions are
+stored but nothing is posted (the log says so at start).
+
 Reference sample config in repository: `src/main/resources/bot-properties.yaml` (replace secrets with your own values).
 
 ## Project Layout

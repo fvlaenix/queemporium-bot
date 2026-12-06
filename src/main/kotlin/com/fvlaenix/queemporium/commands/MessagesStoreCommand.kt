@@ -3,12 +3,9 @@ package com.fvlaenix.queemporium.commands
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.MessageDataConnector
 import com.fvlaenix.queemporium.database.toMessageData
+import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.service.MessageStoreService
 import com.fvlaenix.queemporium.utils.Logging
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import net.dv8tion.jda.api.entities.Message
@@ -20,39 +17,23 @@ private val LOG = Logging.getLogger(MessagesStoreCommand::class.java)
 
 class MessagesStoreCommand(
   private val messageDataConnector: MessageDataConnector,
-  coroutineProvider: BotCoroutineProvider
+  coroutineProvider: BotCoroutineProvider,
+  private val eventStream: MessageEventStream
 ) : CoroutineListenerAdapter(coroutineProvider) {
-  private val _messageStoreService = CompletableDeferred<MessageStoreService>()
-  val messageStoreService: Deferred<MessageStoreService> = _messageStoreService
-
-  private val _initialScanComplete = CompletableDeferred<Unit>()
-  val initialScanComplete: Deferred<Unit> = _initialScanComplete
-
-  val received = MutableSharedFlow<MessageReceivedEvent>(
-    replay = 128,
-    extraBufferCapacity = 0,
-    onBufferOverflow = BufferOverflow.DROP_OLDEST
-  )
-
-  val deleted = MutableSharedFlow<MessageDeleteEvent>(
-    replay = 128,
-    extraBufferCapacity = 0,
-    onBufferOverflow = BufferOverflow.DROP_OLDEST
-  )
 
   private fun computeMessage(message: Message) {
     messageDataConnector.add(message.toMessageData())
   }
 
   override suspend fun onReadySuspend(event: ReadyEvent) {
-    if (!_messageStoreService.isCompleted) {
+    if (!eventStream.messageStoreService.isCompleted) {
       val service = MessageStoreService(event.jda, coroutineProvider)
       service.initialize()
-      _messageStoreService.complete(service)
+      eventStream.publishMessageStoreService(service)
       LOG.info("StoreCommand: MessageStoreService initialized")
     }
 
-    val service = messageStoreService.await()
+    val service = eventStream.messageStoreService.await()
     service.registerConsumer()
 
     LOG.info("StoreCommand: Starting message store scan")
@@ -91,8 +72,7 @@ class MessagesStoreCommand(
 
     LOG.info("StoreCommand: Finish onReady - processed $totalMessages messages across $totalChannels channels in $totalGuilds guilds")
 
-    if (!_initialScanComplete.isCompleted) {
-      _initialScanComplete.complete(Unit)
+    if (eventStream.completeInitialScan()) {
       LOG.info("StoreCommand: Initial scan complete signal sent")
     }
   }
@@ -101,7 +81,7 @@ class MessagesStoreCommand(
     runCatching {
       computeMessage(event.message)
       coroutineProvider.mainScope.launch(coroutineProvider.botPool) {
-        received.emit(event)
+        eventStream.emitReceived(event)
       }
     }.onFailure { e ->
       LOG.error("Persist failed for ${event.messageId}", e)
@@ -115,7 +95,7 @@ class MessagesStoreCommand(
       LOG.error("Delete failed for ${event.messageId}", e)
     }
     coroutineProvider.mainScope.launch(coroutineProvider.botPool) {
-      deleted.emit(event)
+      eventStream.emitDeleted(event)
     }
   }
 }

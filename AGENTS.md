@@ -126,23 +126,44 @@ Do not preserve outdated docs behavior if code differs.
 - Loader iterates through `BotConfiguration.features`.
 - Unknown key: warning and skip.
 - Disabled key: skip.
+- Before anything is loaded, `FeatureDefinition.dependsOn` of every enabled feature is checked. A missing (or
+  disabled) required feature throws `FeatureDependencyException` ("feature X requires feature Y"), listing all
+  problems at once; nothing is loaded in that case. Dependency cycles fail the same way.
+- Enabled features are loaded dependencies first, otherwise in config order.
 - Enabled key:
     - load required shared modules only if missing in Koin
     - load feature-specific modules
 - Result: only enabled listeners/services are present in DI.
+- Core services (`coreServiceModule`: coroutine provider, answer service, clock) are provided by the host
+  (`LaunchBot`, tests) and are not part of `SharedModules`.
 
-### Dependency Groups (Important For New Features)
+### Feature Dependencies (Important For New Features)
 
-- Core only: `debug`, `ping`, `permissions-info`, `logger-message`
-- Core + Search: `search`
-- Core + Database:
+- `FeatureDefinition.dependsOn`: keys of features whose services this feature takes from Koin. Hard requirement, the bot
+  does not start without them.
+- `FeatureDefinition.optionalDependsOn`: features this one can work without (the command must use `getOrNull()`);
+  the loader logs when they are absent.
+- Commands never depend on other commands. Shared state lives in a DI service provided by the owning feature:
+    - `messages-store` provides `MessageEventStream` (`received`/`deleted` flows, `messageStoreService`,
+      `initialScanComplete`); only `MessagesStoreCommand` publishes into it. Features depending on `messages-store`:
+      `dependent-deleter`, `upload-pictures`, `revenge-pictures`, `online-picture-compare`, `online-emoji-store`,
+      `long-term-emoji-store`.
+    - `hall-of-fame` provides `HallOfFameService` (optional for `online-emoji-store`).
+- Register a listener with `listenerModule { MyCommand(get(), get()) }` in `FeatureRegistry`.
+- `FeatureDependenciesTest` checks the registry (dependencies exist, no cycles, every feature starts when all are enabled).
+
+### Shared Module Groups
+
+- No shared module: `debug`, `ping`, `permissions-info`, `logger-message`
+- Search: `search`
+- Database:
     - `pixiv-compressed-detector`, `author-collect`, `author-mapping`, `exclude-channel`
     - `messages-store`, `dependent-deleter`, `set-duplicate-channel`
     - `hall-of-fame`, `set-hall-of-fame`, `hall-of-fame-oldest`, `advent`
     - `online-emoji-store`, `long-term-emoji-store`
-- Core + Database + Duplicate image service:
+- Database + Duplicate image service:
     - `upload-pictures`, `revenge-pictures`, `online-picture-compare`
-- Core + Database + S3:
+- Database + S3:
     - `send-image`
 
 ### Send-Image Behavior (Current Code)
@@ -172,7 +193,7 @@ Do not preserve outdated docs behavior if code differs.
 - `<max-age>` currently supports `d`, `w`, and `h` suffixes (examples: `7d`, `1w`, `48h`).
 - Backlog age filtering is based on the original message timestamp, not on when threshold crossing was detected.
 - Real-time Hall of Fame posting path is triggered by emoji reaction tracking (`OnlineEmojiesStoreCommand` calls
-  `HallOfFameCommand.recheckMessage`).
+  `HallOfFameService.recheckMessage`).
 
 ## Testing Deep Dive
 
@@ -306,7 +327,7 @@ Use virtual time for features that rely on delays or recurring processing.
 ## Common Pitfalls
 
 - Forgetting to register a feature in `FeatureRegistry` after writing command code.
-- Enabling a feature in tests without required shared module dependencies.
+- Enabling a feature in tests without the features it `dependsOn` (e.g. `online-picture-compare` without `messages-store`): the loader throws `FeatureDependencyException`.
 - Triggering WARN/ERROR logs without `expectLogs { ... }`.
 - Writing tests that rely on real wall-clock delays instead of virtual time.
 - Editing generated artifacts under `build/`.

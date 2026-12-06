@@ -1,9 +1,9 @@
 package com.fvlaenix.queemporium.commands.emoji
 
 import com.fvlaenix.queemporium.database.*
-import com.fvlaenix.queemporium.commands.MessagesStoreCommand
 import com.fvlaenix.queemporium.configuration.commands.LongTermEmojiesStoreCommandConfig
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
+import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.utils.Logging
 import net.dv8tion.jda.api.events.session.ReadyEvent
 import kotlin.time.Duration.Companion.days
@@ -16,9 +16,9 @@ class LongTermEmojiesStoreCommand(
   emojiDataConnector: EmojiDataConnector,
   private val config: LongTermEmojiesStoreCommandConfig,
   coroutineProvider: BotCoroutineProvider,
-  messagesStoreCommand: MessagesStoreCommand
+  messageEventStream: MessageEventStream
 ) : AbstractEmojiesStoreCommand(
-  messageDataConnector, messageEmojiDataConnector, emojiDataConnector, messagesStoreCommand, coroutineProvider
+  messageDataConnector, messageEmojiDataConnector, emojiDataConnector, messageEventStream, coroutineProvider
 ) {
 
   override suspend fun onReadySuspend(event: ReadyEvent) {

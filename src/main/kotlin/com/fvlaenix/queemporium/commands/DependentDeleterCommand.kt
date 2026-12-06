@@ -3,6 +3,7 @@ package com.fvlaenix.queemporium.commands
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.MessageDataConnector
 import com.fvlaenix.queemporium.database.MessageDependencyConnector
+import com.fvlaenix.queemporium.service.MessageEventStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -24,13 +25,13 @@ class DependentDeleterCommand(
   private val messageDependencyConnector: MessageDependencyConnector,
   private val messageDataConnector: MessageDataConnector,
   coroutineProvider: BotCoroutineProvider,
-  private val messagesStoreCommand: MessagesStoreCommand
+  private val messageEventStream: MessageEventStream
 ) : CoroutineListenerAdapter(coroutineProvider) {
   private val flowCollectorScope = CoroutineScope(SupervisorJob() + coroutineProvider.botPool)
   private var collectorJob: Job? = null
 
   override suspend fun onReadySuspend(event: ReadyEvent) {
-    collectorJob = messagesStoreCommand.deleted
+    collectorJob = messageEventStream.deleted
       .onEach { deleteEvent ->
         coroutineProvider.mainScope.launch(coroutineProvider.botPool) {
           handleMessageDelete(deleteEvent)
