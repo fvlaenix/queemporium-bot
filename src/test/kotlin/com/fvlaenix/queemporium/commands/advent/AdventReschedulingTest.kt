@@ -3,6 +3,8 @@ package com.fvlaenix.queemporium.commands.advent
 import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.features.FeatureKeys
 import com.fvlaenix.queemporium.koin.BaseKoinTest
+import com.fvlaenix.queemporium.testing.dsl.adventMessage
+import com.fvlaenix.queemporium.testing.dsl.adventVoters
 import com.fvlaenix.queemporium.testing.dsl.testBot
 import com.fvlaenix.queemporium.testing.log.expectLogs
 import org.junit.jupiter.api.Test
@@ -26,21 +28,14 @@ class AdventReschedulingTest : BaseKoinTest() {
 
       user("admin") { isBot(false) }
       user("alice")
+      adventVoters(4)
 
       guild("test-guild") {
         channel("general") {
-          message(author = "alice", text = "Entry 1") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 2") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 3") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 4") {
-            reaction("👍") { user("alice") }
-          }
+          adventMessage(author = "alice", text = "Entry 1", reactions = 1)
+          adventMessage(author = "alice", text = "Entry 2", reactions = 2)
+          adventMessage(author = "alice", text = "Entry 3", reactions = 3)
+          adventMessage(author = "alice", text = "Entry 4", reactions = 4)
         }
         channel("advent-reveals")
         addAdmin("admin")
@@ -48,19 +43,12 @@ class AdventReschedulingTest : BaseKoinTest() {
     }
 
     setup {
-      val messages = getMessages("test-guild", "general")
-
-      advent.scheduleMultipleEntries(
+      advent.configureViaCommand(
         guildId = "test-guild",
         postChannelId = "advent-reveals",
-        entries = listOf(
-          messages[0] to "Entry 1",
-          messages[1] to "Entry 2",
-          messages[2] to "Entry 3",
-          messages[3] to "Entry 4"
-        ),
-        startTime = startTime.plusMillis(1.days.inWholeMilliseconds),
-        interval = 1.days
+        start = startTime.plusMillis(1.days.inWholeMilliseconds),
+        interval = 1.days,
+        count = 4
       )
     }
 
@@ -104,15 +92,12 @@ class AdventReschedulingTest : BaseKoinTest() {
 
       user("admin") { isBot(false) }
       user("alice")
+      adventVoters(2)
 
       guild("test-guild") {
         channel("general") {
-          message(author = "alice", text = "Entry 1") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 2") {
-            reaction("👍") { user("alice") }
-          }
+          adventMessage(author = "alice", text = "Entry 1", reactions = 1)
+          adventMessage(author = "alice", text = "Entry 2", reactions = 2)
         }
         channel("advent-reveals")
         addAdmin("admin")
@@ -120,17 +105,12 @@ class AdventReschedulingTest : BaseKoinTest() {
     }
 
     setup {
-      val messages = getMessages("test-guild", "general")
-
-      advent.scheduleMultipleEntries(
+      advent.configureViaCommand(
         guildId = "test-guild",
         postChannelId = "advent-reveals",
-        entries = listOf(
-          messages[0] to "Entry 1",
-          messages[1] to "Entry 2"
-        ),
-        startTime = startTime.plusMillis(1.days.inWholeMilliseconds),
-        interval = 1.days
+        start = startTime.plusMillis(1.days.inWholeMilliseconds),
+        interval = 1.days,
+        count = 2
       )
     }
 
@@ -160,18 +140,13 @@ class AdventReschedulingTest : BaseKoinTest() {
 
       user("admin") { isBot(false) }
       user("alice")
+      adventVoters(3)
 
       guild("test-guild") {
         channel("general") {
-          message(author = "alice", text = "Entry 1") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 2") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 3") {
-            reaction("👍") { user("alice") }
-          }
+          adventMessage(author = "alice", text = "Entry 1", reactions = 1)
+          adventMessage(author = "alice", text = "Entry 2", reactions = 2)
+          adventMessage(author = "alice", text = "Entry 3", reactions = 3)
         }
         channel("advent-reveals")
         addAdmin("admin")
@@ -179,19 +154,14 @@ class AdventReschedulingTest : BaseKoinTest() {
     }
 
     setup {
-      val messages = getMessages("test-guild", "general")
       val pastTime = startTime.minusMillis(5.days.inWholeMilliseconds)
 
-      advent.scheduleMultipleEntries(
+      advent.configureViaCommand(
         guildId = "test-guild",
         postChannelId = "advent-reveals",
-        entries = listOf(
-          messages[0] to "Entry 1",
-          messages[1] to "Entry 2",
-          messages[2] to "Entry 3"
-        ),
-        startTime = pastTime,
-        interval = 1.hours
+        start = pastTime,
+        interval = 1.hours,
+        count = 3
       )
     }
 
@@ -218,24 +188,15 @@ class AdventReschedulingTest : BaseKoinTest() {
 
       user("admin") { isBot(false) }
       user("alice")
+      adventVoters(5)
 
       guild("test-guild") {
         channel("general") {
-          message(author = "alice", text = "Entry 1") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 2") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 3") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 4") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 5") {
-            reaction("👍") { user("alice") }
-          }
+          adventMessage(author = "alice", text = "Entry 1", reactions = 1)
+          adventMessage(author = "alice", text = "Entry 2", reactions = 2)
+          adventMessage(author = "alice", text = "Entry 3", reactions = 3)
+          adventMessage(author = "alice", text = "Entry 4", reactions = 4)
+          adventMessage(author = "alice", text = "Entry 5", reactions = 5)
         }
         channel("advent-reveals")
         addAdmin("admin")
@@ -243,20 +204,12 @@ class AdventReschedulingTest : BaseKoinTest() {
     }
 
     setup {
-      val messages = getMessages("test-guild", "general")
-
-      advent.scheduleMultipleEntries(
+      advent.configureViaCommand(
         guildId = "test-guild",
         postChannelId = "advent-reveals",
-        entries = listOf(
-          messages[0] to "Entry 1",
-          messages[1] to "Entry 2",
-          messages[2] to "Entry 3",
-          messages[3] to "Entry 4",
-          messages[4] to "Entry 5"
-        ),
-        startTime = startTime.plusMillis(1.days.inWholeMilliseconds),
-        interval = 1.days
+        start = startTime.plusMillis(1.days.inWholeMilliseconds),
+        interval = 1.days,
+        count = 5
       )
     }
 
@@ -298,30 +251,17 @@ class AdventReschedulingTest : BaseKoinTest() {
 
       user("admin") { isBot(false) }
       user("alice")
+      adventVoters(7)
 
       guild("test-guild") {
         channel("general") {
-          message(author = "alice", text = "Entry 1") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 2") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 3") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 4") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 5") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 6") {
-            reaction("👍") { user("alice") }
-          }
-          message(author = "alice", text = "Entry 7") {
-            reaction("👍") { user("alice") }
-          }
+          adventMessage(author = "alice", text = "Entry 1", reactions = 1)
+          adventMessage(author = "alice", text = "Entry 2", reactions = 2)
+          adventMessage(author = "alice", text = "Entry 3", reactions = 3)
+          adventMessage(author = "alice", text = "Entry 4", reactions = 4)
+          adventMessage(author = "alice", text = "Entry 5", reactions = 5)
+          adventMessage(author = "alice", text = "Entry 6", reactions = 6)
+          adventMessage(author = "alice", text = "Entry 7", reactions = 7)
         }
         channel("advent-reveals")
         addAdmin("admin")
@@ -329,22 +269,12 @@ class AdventReschedulingTest : BaseKoinTest() {
     }
 
     setup {
-      val messages = getMessages("test-guild", "general")
-
-      advent.scheduleMultipleEntries(
+      advent.configureViaCommand(
         guildId = "test-guild",
         postChannelId = "advent-reveals",
-        entries = listOf(
-          messages[0] to "Entry 1",
-          messages[1] to "Entry 2",
-          messages[2] to "Entry 3",
-          messages[3] to "Entry 4",
-          messages[4] to "Entry 5",
-          messages[5] to "Entry 6",
-          messages[6] to "Entry 7"
-        ),
-        startTime = startTime.plusMillis(1.hours.inWholeMilliseconds),
-        interval = 1.days
+        start = startTime.plusMillis(1.hours.inWholeMilliseconds),
+        interval = 1.days,
+        count = 7
       )
 
       advent.expectQueue {
@@ -361,7 +291,7 @@ class AdventReschedulingTest : BaseKoinTest() {
         unrevealedCount(6)
       }
 
-      advent.expectMessagePosted(channel("test-guild", "advent-reveals").id, "Entry 1")
+      advent.expectEntryPosted(channel("test-guild", "advent-reveals").id, message("test-guild", "general", 0).id)
     }
 
     scenario {
@@ -373,7 +303,7 @@ class AdventReschedulingTest : BaseKoinTest() {
         unrevealedCount(4)
       }
 
-      advent.expectMessagePosted(channel("test-guild", "advent-reveals").id, "Entry 2")
+      advent.expectEntryPosted(channel("test-guild", "advent-reveals").id, message("test-guild", "general", 1).id)
 
       awaitAll()
 
@@ -393,7 +323,7 @@ class AdventReschedulingTest : BaseKoinTest() {
         unrevealedCount(3)
       }
 
-      advent.expectMessagePosted(channel("test-guild", "advent-reveals").id, "Entry 4")
+      advent.expectEntryPosted(channel("test-guild", "advent-reveals").id, message("test-guild", "general", 3).id)
     }
 
     scenario {
@@ -405,7 +335,7 @@ class AdventReschedulingTest : BaseKoinTest() {
         unrevealedCount(2)
       }
 
-      advent.expectMessagePosted(channel("test-guild", "advent-reveals").id, "Entry 5")
+      advent.expectEntryPosted(channel("test-guild", "advent-reveals").id, message("test-guild", "general", 4).id)
     }
 
     scenario {
@@ -417,7 +347,7 @@ class AdventReschedulingTest : BaseKoinTest() {
         unrevealedCount(1)
       }
 
-      advent.expectMessagePosted(channel("test-guild", "advent-reveals").id, "Entry 6")
+      advent.expectEntryPosted(channel("test-guild", "advent-reveals").id, message("test-guild", "general", 5).id)
     }
 
     scenario {
@@ -429,7 +359,7 @@ class AdventReschedulingTest : BaseKoinTest() {
         unrevealedCount(0)
       }
 
-      advent.expectMessagePosted(channel("test-guild", "advent-reveals").id, "Entry 7")
+      advent.expectEntryPosted(channel("test-guild", "advent-reveals").id, message("test-guild", "general", 6).id)
     }
   }
 }

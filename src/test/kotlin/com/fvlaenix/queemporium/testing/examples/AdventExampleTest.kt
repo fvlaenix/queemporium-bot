@@ -2,6 +2,8 @@ package com.fvlaenix.queemporium.testing.examples
 
 import com.fvlaenix.queemporium.features.FeatureKeys
 import com.fvlaenix.queemporium.koin.BaseKoinTest
+import com.fvlaenix.queemporium.testing.dsl.adventMessage
+import com.fvlaenix.queemporium.testing.dsl.adventVoters
 import com.fvlaenix.queemporium.testing.dsl.testBot
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -10,6 +12,12 @@ import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 
+/**
+ * Examples of Advent tests. The calendar is configured with the real `/shogun-sama start-advent` command
+ * ([com.fvlaenix.queemporium.testing.dsl.AdventDsl.configureViaCommand]); the command ranks the messages of a year
+ * by reactions, so the fixture gives its messages different numbers of reactions ([adventMessage]).
+ * The queue is read back through the connector ([com.fvlaenix.queemporium.testing.dsl.AdventDsl.expectQueue]).
+ */
 class AdventExampleTest : BaseKoinTest() {
 
   @Test
@@ -21,39 +29,41 @@ class AdventExampleTest : BaseKoinTest() {
     before {
       enableFeature(FeatureKeys.ADVENT)
 
+      user("admin")
       user("alice")
+      adventVoters(2)
 
       guild("test-guild") {
+        member("admin", isAdmin = true)
         channel("general") {
-          message(author = "alice", text = "Day 1 surprise!")
+          adventMessage(author = "alice", text = "Day 1 surprise!", reactions = 1)
+          adventMessage(author = "alice", text = "Day 2 surprise!", reactions = 2)
         }
         channel("advent-reveals")
       }
     }
 
     setup {
-      val messageId = getMessage("test-guild", "general", 0)
-      val revealTime = startTime.plusMillis(1.days.inWholeMilliseconds)
-
-      advent.scheduleEntries(
+      // The command needs at least 2 entries (AdventCommand.MIN_COUNT)
+      advent.configureViaCommand(
         guildId = "test-guild",
         postChannelId = "advent-reveals",
-        entries = listOf(
-          Triple(messageId, "🎄 Day 1 of Advent!", revealTime)
-        )
+        start = startTime.plusMillis(1.days.inWholeMilliseconds),
+        interval = 1.days,
+        count = 2
       )
     }
 
     scenario {
       advent.advanceToNextReveal()
 
-      advent.expectMessagePosted(channel("test-guild", "advent-reveals").id, "Day 1 of Advent!")
+      advent.expectEntryPosted(channel("test-guild", "advent-reveals").id, message("test-guild", "general", 0).id)
     }
 
     scenario {
       advent.expectQueue {
         revealedCount(1)
-        unrevealedCount(0)
+        unrevealedCount(1)
       }
     }
   }
@@ -67,32 +77,29 @@ class AdventExampleTest : BaseKoinTest() {
     before {
       enableFeature(FeatureKeys.ADVENT)
 
+      user("admin")
       user("alice")
       user("bob")
+      adventVoters(3)
 
       guild("calendar-guild") {
+        member("admin", isAdmin = true)
         channel("general") {
-          message(author = "alice", text = "Day 1 content")
-          message(author = "bob", text = "Day 2 content")
-          message(author = "alice", text = "Day 3 content")
+          adventMessage(author = "alice", text = "Day 1 content", reactions = 1)
+          adventMessage(author = "bob", text = "Day 2 content", reactions = 2)
+          adventMessage(author = "alice", text = "Day 3 content", reactions = 3)
         }
         channel("advent-reveals")
       }
     }
 
     setup {
-      val messages = getMessages("calendar-guild", "general")
-
-      advent.scheduleMultipleEntries(
+      advent.configureViaCommand(
         guildId = "calendar-guild",
         postChannelId = "advent-reveals",
-        entries = listOf(
-          messages[0] to "🎄 Day 1!",
-          messages[1] to "🎁 Day 2!",
-          messages[2] to "⭐ Day 3!"
-        ),
-        startTime = startTime.plusMillis(1.days.inWholeMilliseconds),
-        interval = 1.days
+        start = startTime.plusMillis(1.days.inWholeMilliseconds),
+        interval = 1.days,
+        count = 3
       )
 
       advent.expectQueue {
@@ -104,7 +111,7 @@ class AdventExampleTest : BaseKoinTest() {
     scenario {
       advent.advanceToNextReveal()
 
-      advent.expectMessagePosted(channel("calendar-guild", "advent-reveals").id, "Day 1!")
+      advent.expectEntryPosted(channel("calendar-guild", "advent-reveals").id, message("calendar-guild", "general", 0).id)
 
       advent.expectQueue {
         revealedCount(1)
@@ -115,7 +122,7 @@ class AdventExampleTest : BaseKoinTest() {
     scenario {
       advent.advanceToNextReveal()
 
-      advent.expectMessagePosted(channel("calendar-guild", "advent-reveals").id, "Day 2!")
+      advent.expectEntryPosted(channel("calendar-guild", "advent-reveals").id, message("calendar-guild", "general", 1).id)
 
       advent.expectQueue {
         revealedCount(2)
@@ -126,7 +133,7 @@ class AdventExampleTest : BaseKoinTest() {
     scenario {
       advent.advanceToNextReveal()
 
-      advent.expectMessagePosted(channel("calendar-guild", "advent-reveals").id, "Day 3!")
+      advent.expectEntryPosted(channel("calendar-guild", "advent-reveals").id, message("calendar-guild", "general", 2).id)
 
       advent.expectQueue {
         revealedCount(3)
@@ -144,29 +151,27 @@ class AdventExampleTest : BaseKoinTest() {
     before {
       enableFeature(FeatureKeys.ADVENT)
 
+      user("admin")
       user("alice")
+      adventVoters(2)
 
       guild("fast-guild") {
+        member("admin", isAdmin = true)
         channel("general") {
-          message(author = "alice", text = "Day 1")
-          message(author = "alice", text = "Day 2")
+          adventMessage(author = "alice", text = "Day 1", reactions = 1)
+          adventMessage(author = "alice", text = "Day 2", reactions = 2)
         }
         channel("advent-reveals")
       }
     }
 
     setup {
-      val messages = getMessages("fast-guild", "general")
-
-      advent.scheduleMultipleEntries(
+      advent.configureViaCommand(
         guildId = "fast-guild",
         postChannelId = "advent-reveals",
-        entries = listOf(
-          messages[0] to "Day 1",
-          messages[1] to "Day 2"
-        ),
-        startTime = startTime.plusMillis(1.hours.inWholeMilliseconds),
-        interval = 1.hours
+        start = startTime.plusMillis(1.hours.inWholeMilliseconds),
+        interval = 1.hours,
+        count = 2
       )
     }
 
@@ -193,36 +198,39 @@ class AdventExampleTest : BaseKoinTest() {
     before {
       enableFeature(FeatureKeys.ADVENT)
 
+      user("admin")
       user("alice")
+      adventVoters(2)
 
       guild("past-guild") {
+        member("admin", isAdmin = true)
         channel("general") {
-          message(author = "alice", text = "Past content")
+          adventMessage(author = "alice", text = "Past content", reactions = 1)
+          adventMessage(author = "alice", text = "More past content", reactions = 2)
         }
         channel("advent-reveals")
       }
     }
 
     setup {
-      val messageId = getMessage("past-guild", "general", 0)
-      val pastTime = startTime.minusMillis(1.days.inWholeMilliseconds)
-
-      advent.scheduleEntries(
+      // Both reveal times are before "now": the calendar catches up as soon as it is configured.
+      advent.configureViaCommand(
         guildId = "past-guild",
         postChannelId = "advent-reveals",
-        entries = listOf(
-          Triple(messageId, "Late reveal!", pastTime)
-        )
+        start = startTime.minusMillis(1.days.inWholeMilliseconds),
+        interval = 1.hours,
+        count = 2
       )
     }
 
     scenario {
       advent.advanceTime(1.hours)
 
-      advent.expectMessagePosted(channel("past-guild", "advent-reveals").id, "Late reveal!")
+      advent.expectEntryPosted(channel("past-guild", "advent-reveals").id, message("past-guild", "general", 0).id)
+      advent.expectEntryPosted(channel("past-guild", "advent-reveals").id, message("past-guild", "general", 1).id)
 
       advent.expectQueue {
-        revealedCount(1)
+        revealedCount(2)
         unrevealedCount(0)
       }
     }

@@ -21,62 +21,192 @@ class AdventDsl(
   private val answerService get() = setupContext.answerService
   private val envWithTime get() = setupContext.envWithTime
 
+  /**
+   * Configures the Advent calendar by sending the real `/shogun-sama start-advent` command as an admin
+   * (command parsing, admin check, top-messages query and scheduling all run for real).
+   *
+   * **Use commands to configure, connectors to verify.** Seed the data the command works on (messages with
+   * different numbers of reactions, see [adventMessage]) through the fixture, call this method, and check the result via
+   * [expectQueue] / [expectEntryPosted] (they read the state through `AdventDataConnector`).
+   *
+   * The command takes the top-`count` messages of the year by reactions and spreads them between `start` and
+   * `finish` (the lowest ranked is revealed first). Every line after the first one is a separate batch of
+   * parameters, so [command] may hold several lines, one batch per line:
+   *
+   * ```
+   * advent.configureViaCommand(
+   *   guildId = "test-guild", postChannelId = "advent-reveals",
+   *   command = """
+   *     start:01-12-2024-00:00 finish:01-01-2025-00:00 count:24
+   *     start:01-12-2024-00:00 finish:01-01-2025-00:00 count:3 channelId:<id>
+   *   """.trimIndent()
+   * )
+   * ```
+   *
+   * Outside a scenario the command is processed before this method returns. Inside a `scenario { }` it is queued as a
+   * step, so the returned [AdventCommandResult] is filled in when that step has run.
+   *
+   * @param expectError when `null` the command must schedule at least one entry; otherwise it must be rejected
+   * (nothing scheduled) with a reply containing this text.
+   */
   fun configureViaCommand(
     guildId: String,
-    channelId: String,
+    postChannelId: String,
+    adminUserId: String = "admin",
+    command: String,
+    expectError: String? = null
+  ): AdventCommandResult = sendStartAdvent(guildId, postChannelId, adminUserId, command, expectError)
+
+  /**
+   * Same as the [command] overload, but builds the single parameter line from named arguments.
+   * `null` arguments are left out, so the command defaults (derived from the clock) apply.
+   */
+  fun configureViaCommand(
+    guildId: String,
+    postChannelId: String,
     adminUserId: String = "admin",
     start: String? = null,
     finish: String? = null,
     count: Int? = null,
-    year: Int? = null
-  ) {
-    val parts = mutableListOf(AdventCommand.COMMAND_PREFIX)
+    year: Int? = null,
+    sourceChannelId: String? = null,
+    expectError: String? = null
+  ): AdventCommandResult {
+    val parts = mutableListOf<String>()
     start?.let { parts.add("start:$it") }
     finish?.let { parts.add("finish:$it") }
-    parts.add("guildId:$guildId")
-    parts.add("channelId:$channelId")
     count?.let { parts.add("count:$it") }
     year?.let { parts.add("year:$it") }
-    val command = parts.joinToString(" ")
+    sourceChannelId?.let { parts.add("channelId:${setupContext.channel(guildId, it).id}") }
+    return sendStartAdvent(guildId, postChannelId, adminUserId, parts.joinToString(" "), expectError)
+  }
+
+  /**
+   * Replacement for the old `scheduleMultipleEntries`: [count] entries, the first at [start], then one every
+   * [interval] (the last one at `start + interval * (count - 1)`). The command works with minute precision,
+   * so both must be whole minutes. [year] picks the 01-12-(year-1) .. 01-12-year window of messages; by default
+   * it comes from the clock, like in production.
+   */
+  fun configureViaCommand(
+    guildId: String,
+    postChannelId: String,
+    adminUserId: String = "admin",
+    start: Instant,
+    interval: Duration,
+    count: Int,
+    year: Int? = null,
+    expectError: String? = null
+  ): AdventCommandResult {
+    require(interval.inWholeMilliseconds % 60_000 == 0L && start.toEpochMilli() % 60_000 == 0L) {
+      "start-advent works with minute precision: start=$start interval=$interval"
+    }
+    val finish = start.plusMillis(interval.inWholeMilliseconds * (count - 1))
+    return configureViaCommand(
+      guildId = guildId,
+      postChannelId = postChannelId,
+      adminUserId = adminUserId,
+      start = ADVENT_COMMAND_FORMAT.format(start),
+      finish = ADVENT_COMMAND_FORMAT.format(finish),
+      count = count,
+      year = year,
+      expectError = expectError
+    )
+  }
+
+  private fun sendStartAdvent(
+    guildId: String,
+    postChannelId: String,
+    adminUserId: String,
+    parameterLines: String,
+    expectError: String?
+  ): AdventCommandResult {
+    val commandText = if (parameterLines.isBlank()) AdventCommand.COMMAND_PREFIX
+    else "${AdventCommand.COMMAND_PREFIX}\n$parameterLines"
+    val result = AdventCommandResult()
+    val postGuildId = setupContext.guild(guildId).id
 
     ScenarioTraceCollector.logDslAction(
       mapOf(
         "action" to "advent.configureViaCommand",
         "guildId" to guildId,
-        "channelId" to channelId,
+        "postChannelId" to postChannelId,
         "adminUserId" to adminUserId,
-        "params" to mapOf(
-          "start" to start,
-          "finish" to finish,
-          "count" to count,
-          "year" to year
-        )
+        "command" to commandText,
+        "expectError" to expectError
       )
     )
 
+    var repliesBefore = 0
+    var entriesBefore = 0
+    val remember: suspend () -> Unit = {
+      repliesBefore = answerService?.answers?.size ?: 0
+      entriesBefore = adventDataConnector.getAdvents().count { it.guildPostId == postGuildId }
+    }
+    val verify: suspend () -> Unit = {
+      val replies = answerService?.answers?.drop(repliesBefore)?.map { it.text } ?: emptyList()
+      val entriesAfter = adventDataConnector.getAdvents().count { it.guildPostId == postGuildId }
+      result.fill(replies, entriesAfter - entriesBefore)
+      ScenarioTraceCollector.logDslDbCheck(
+        mapOf(
+          "check" to "adventData.configureViaCommand",
+          "scheduled" to result.scheduledEntries,
+          "replies" to replies
+        )
+      )
+      if (expectError == null) {
+        if (result.scheduledEntries <= 0) {
+          throw AssertionError("`$commandText` scheduled no advent entries; replies: $replies")
+        }
+      } else {
+        if (result.scheduledEntries != 0) {
+          throw AssertionError("`$commandText` should have been rejected, but scheduled ${result.scheduledEntries} entries")
+        }
+        if (replies.none { it.contains(expectError) }) {
+          throw AssertionError("Expected a reply containing '$expectError' for `$commandText`, got: $replies")
+        }
+      }
+    }
+
     if (scenarioBuilder != null) {
-      scenarioBuilder.sendMessage(guildId, channelId, adminUserId, command)
+      scenarioBuilder.expect("advent.configureViaCommand: remember state") { remember() }
+      scenarioBuilder.sendMessage(guildId, postChannelId, adminUserId, commandText)
       scenarioBuilder.awaitAll("advent.configureViaCommand")
-      return
+      scenarioBuilder.expect("advent.configureViaCommand: check result") { verify() }
+      return result
     }
 
     val guild = setupContext.guild(guildId)
-    val channel = setupContext.channel(guild, channelId)
+    val channel = setupContext.channel(guild, postChannelId)
     val user = resolveUser(adminUserId)
 
-    setupContext.envWithTime.environment.sendMessage(
-      guildName = guild.name,
-      channelName = channel.name,
-      user = user,
-      message = command
-    )
-
     runBlocking {
+      remember()
+      setupContext.envWithTime.environment.sendMessage(
+        guildName = guild.name,
+        channelName = channel.name,
+        user = user,
+        message = commandText
+      )
       setupContext.envWithTime.awaitAll()
+      verify()
     }
+    return result
   }
 
-  // TODO should be replaced with command
+  /**
+   * Writes entries straight into `AdventDataConnector`, bypassing the command (no parsing, no admin check, no top
+   * query, descriptions are made up by the test).
+   *
+   * Migration (QUEEMPORIUM-2): give the fixture messages different numbers of reactions
+   * ([adventMessage]), then call [configureViaCommand]; the posts are then announced with the
+   * command's own texts, so assert with [expectEntryPosted] (which message was forwarded) instead of the
+   * old custom descriptions. Keep the connector for reading the state only.
+   */
+  @Deprecated(
+    "Seeds the Advent queue through the connector. Send the real command instead: " +
+        "advent.configureViaCommand(guildId, postChannelId, start = ..., interval = ..., count = ...)",
+    ReplaceWith("configureViaCommand(guildId, postChannelId, start = TODO(), interval = TODO(), count = entries.size)")
+  )
   fun scheduleEntries(
     guildId: String,
     postChannelId: String,
@@ -133,7 +263,12 @@ class AdventDsl(
     }
   }
 
-  // TODO should be replaced with command
+  /** See [scheduleEntries] for the migration steps. */
+  @Deprecated(
+    "Seeds the Advent queue through the connector. Send the real command instead: " +
+        "advent.configureViaCommand(guildId, postChannelId, start = startTime, interval = interval, count = entries.size)",
+    ReplaceWith("configureViaCommand(guildId, postChannelId, start = startTime, interval = interval, count = entries.size)")
+  )
   fun scheduleMultipleEntries(
     guildId: String,
     postChannelId: String,
@@ -146,6 +281,7 @@ class AdventDsl(
       val revealTime = startTime.plusMillis(interval.inWholeMilliseconds * index)
       Triple(messageId, description, revealTime)
     }
+    @Suppress("DEPRECATION")
     scheduleEntries(guildId, postChannelId, triples, restartLoop)
   }
 
@@ -297,6 +433,32 @@ class AdventDsl(
     scenarioBuilder?.expect("advent.expectMessagePosted") { assertion() } ?: runBlocking { assertion() }
   }
 
+  /**
+   * Checks that the original message [originalMessageId] was forwarded to [channelId], i.e. that the calendar
+   * revealed exactly this entry (the announcement text itself is produced by the command and ranks messages by reactions).
+   */
+  fun expectEntryPosted(
+    channelId: String,
+    originalMessageId: String
+  ) {
+    val assertion: suspend () -> Unit = {
+      ScenarioTraceCollector.logDslAssert(
+        mapOf(
+          "assert" to "advent.expectEntryPosted",
+          "channelId" to channelId,
+          "originalMessageId" to originalMessageId
+        )
+      )
+      val service = answerService ?: throw AssertionError("MockAnswerService is required to assert advent messages")
+      val found = service.answers.any { it.channelId == channelId && it.forwardFrom == originalMessageId }
+      if (!found) {
+        throw AssertionError("Message $originalMessageId was not forwarded to channel $channelId")
+      }
+    }
+
+    scenarioBuilder?.expect("advent.expectEntryPosted") { assertion() } ?: runBlocking { assertion() }
+  }
+
   fun getRevealedCount(): Int {
     val count = runBlocking { adventDataConnector.getAdvents() }.count { it.isRevealed }
     ScenarioTraceCollector.logDslDbCheck(
@@ -343,6 +505,25 @@ class AdventDsl(
       ?.let { return it }
 
     return setupContext.envWithTime.environment.createUser(idOrName, false)
+  }
+}
+
+private val ADVENT_COMMAND_FORMAT: java.time.format.DateTimeFormatter =
+  java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy-HH:mm").withZone(java.time.ZoneOffset.UTC)
+
+/**
+ * What the bot did in response to `/shogun-sama start-advent`: its replies and how many queue entries were created.
+ * When the command was queued in a `scenario { }`, the fields are filled once that step has run.
+ */
+class AdventCommandResult {
+  var replies: List<String> = emptyList()
+    private set
+  var scheduledEntries: Int = 0
+    private set
+
+  internal fun fill(replies: List<String>, scheduledEntries: Int) {
+    this.replies = replies
+    this.scheduledEntries = scheduledEntries
   }
 }
 
