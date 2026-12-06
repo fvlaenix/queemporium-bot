@@ -1,8 +1,11 @@
 package com.fvlaenix.queemporium.grpc
 
+import io.grpc.Attributes
 import io.grpc.BindableService
 import io.grpc.Server
 import io.grpc.ServerBuilder
+import io.grpc.ServerTransportFilter
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit
 import java.util.logging.Level
 import java.util.logging.Logger
@@ -17,6 +20,9 @@ class TestGrpcServer(private val port: Int = 0) {
   private val logger = Logger.getLogger(TestGrpcServer::class.java.name)
   private lateinit var server: Server
   private val services = mutableMapOf<String, BindableService>()
+
+  /** Number of client connections (transports) accepted so far: one per long-lived client channel. */
+  val acceptedConnections = AtomicInteger(0)
 
   /**
    * Registers a gRPC service for use on the server.
@@ -38,6 +44,12 @@ class TestGrpcServer(private val port: Int = 0) {
 
     val serverBuilder = ServerBuilder.forPort(port)
     services.values.forEach { serverBuilder.addService(it) }
+    serverBuilder.addTransportFilter(object : ServerTransportFilter() {
+      override fun transportReady(transportAttrs: Attributes): Attributes {
+        acceptedConnections.incrementAndGet()
+        return transportAttrs
+      }
+    })
 
     server = serverBuilder.build()
     server.start()

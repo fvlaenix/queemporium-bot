@@ -14,6 +14,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.koin.core.Koin
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import java.util.logging.Level
 import java.util.logging.Logger
 
@@ -50,6 +51,16 @@ abstract class BaseGrpcTest : BaseKoinTest() {
   protected open fun getFeaturesForTest(): Array<String> {
     return emptyArray()
   }
+
+  /**
+   * Client config for the test server. Backoffs are short so that tests exercising retries stay fast.
+   */
+  protected open fun duplicateServiceConfig(port: Int) = DuplicateImageServiceConfig(
+    hostname = "localhost",
+    port = port,
+    initialBackoffMs = 10,
+    maxBackoffMs = 50
+  )
 
   /**
    * Sets up test environment before each test.
@@ -114,10 +125,7 @@ abstract class BaseGrpcTest : BaseKoinTest() {
    */
   private fun setupBotKoinWithGrpc(port: Int): Koin {
     // Create DuplicateImageServiceConfig for test server
-    val serviceConfig = DuplicateImageServiceConfig(
-      hostname = "localhost",
-      port = port
-    )
+    val serviceConfig = duplicateServiceConfig(port)
 
     // Setup Koin with bot configuration and enable features for this test
     val botKoin = setupBotKoin {
@@ -134,7 +142,7 @@ abstract class BaseGrpcTest : BaseKoinTest() {
       single { serviceConfig }
       single<DuplicateImageService> {
         DuplicateImageServiceImpl(get())
-      }
+      } onClose { (it as? AutoCloseable)?.close() }
     }))
 
     return botKoin

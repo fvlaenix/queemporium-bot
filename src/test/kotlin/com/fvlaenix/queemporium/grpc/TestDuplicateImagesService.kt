@@ -7,6 +7,7 @@ import io.grpc.Status
 import io.grpc.StatusException
 import kotlinx.coroutines.delay
 import java.util.*
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.logging.Level
 import java.util.logging.Logger
 
@@ -30,6 +31,9 @@ class TestDuplicateImagesService : DuplicateImagesServiceGrpcKt.DuplicateImagesS
 
   // Failure settings
   var simulateUnavailable = false
+
+  /** The next N calls fail with UNAVAILABLE, then the service behaves normally again (a transient outage). */
+  val unavailableCallsRemaining = AtomicInteger(0)
   var simulateTimeout = false
   var timeoutDuration = 10000L // ms
 
@@ -109,7 +113,7 @@ class TestDuplicateImagesService : DuplicateImagesServiceGrpcKt.DuplicateImagesS
    * Handles failure scenarios if they are configured.
    */
   private suspend fun handleFailureScenarios() {
-    if (simulateUnavailable) {
+    if (simulateUnavailable || unavailableCallsRemaining.getAndUpdate { if (it > 0) it - 1 else 0 } > 0) {
       logger.log(Level.INFO, "Simulating server unavailability")
       throw StatusException(Status.UNAVAILABLE.withDescription("Service Unavailable"))
     }
