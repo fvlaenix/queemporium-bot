@@ -1,177 +1,214 @@
 package com.fvlaenix.queemporium.commands.excludeChannel
 
-import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.commands.ExcludeChannelCommand
-import com.fvlaenix.queemporium.verification.verify
+import com.fvlaenix.queemporium.database.GuildInfoConnector
+import com.fvlaenix.queemporium.features.FeatureKeys
+import com.fvlaenix.queemporium.koin.BaseKoinTest
+import com.fvlaenix.queemporium.testing.dsl.BotTestContext
+import com.fvlaenix.queemporium.testing.dsl.ExcludeChannelDsl
+import com.fvlaenix.queemporium.testing.dsl.testBot
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import java.util.concurrent.TimeUnit
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Tests for ExcludeChannelCommand functionality.
+ * `/shogun-sama beg-remove-decree` (excludes the channel) and `/shogun-sama beg-add-decree` (watches it again),
+ * driven by [ExcludeChannelDsl]: the commands are sent for real, the state is read back from `GuildInfoConnector`.
  */
-class ExcludeChannelCommandTest : BaseExcludeChannelCommandTest() {
+class ExcludeChannelCommandTest : BaseKoinTest() {
 
-  @Test
-  fun `test add channel to excluded list by admin`() {
-    // Send command to add channel to excluded list (should work for admin user)
-    sendCommand(
-      channelName = defaultGeneralChannelName,
-      command = ExcludeChannelCommand.COMMAND_ADD_TO_EXCLUDE,
-      isAdmin = true
-    )
+  private fun BotTestContext.fixture() {
+    before {
+      enableFeature(FeatureKeys.EXCLUDE_CHANNEL)
 
-    // Verify channel was added to excluded list
-    assertTrue(
-      runBlocking { guildInfoConnector.isChannelExcluded(testGuild.id, generalChannel.id) },
-      "Channel should be added to excluded list"
-    )
-
-    // Verify the response message
-    answerService.verify {
-      messageCount(1)
-      lastMessageContains("All right, if you beg me")
+      user("admin")
+      user("alice")
+      guild("test-guild") {
+        member("admin", isAdmin = true)
+        member("alice")
+        channel("general")
+        channel("other")
+      }
+      guild("second-guild") {
+        member("admin", isAdmin = true)
+        channel("general")
+      }
     }
   }
 
   @Test
-  fun `test remove channel from excluded list by admin`() {
-    // First add the channel to excluded list
-    runBlocking { guildInfoConnector.addExcludingChannel(testGuild.id, generalChannel.id) }
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `admin excludes the channel the command is typed in`() = testBot {
+    fixture()
 
-    // Send command to remove channel from excluded list
-    sendCommand(
-      channelName = defaultGeneralChannelName,
-      command = ExcludeChannelCommand.COMMAND_REMOVE_FROM_EXCLUDE,
-      isAdmin = true
-    )
+    setup {
+      val result = excludeChannel.addViaCommand("test-guild", "general")
 
-    env.awaitAll()
-
-    // Verify channel was removed from excluded list
-    assertFalse(
-      runBlocking { guildInfoConnector.isChannelExcluded(testGuild.id, generalChannel.id) },
-      "Channel should be removed from excluded list"
-    )
-
-    // Verify the response message
-    answerService.verify {
-      messageCount(1)
-      lastMessageContains("I'm eyeing this channel now")
+      assertEquals(1, result.replies.size, "replies: ${result.replies}")
+      assertTrue(result.replies.single().contains("All right, if you beg me"))
+      assertTrue(result.excludedAfter)
+      val connector = org.koin.core.context.GlobalContext.get().get<GuildInfoConnector>()
+      assertTrue(runBlocking { connector.isChannelExcluded(guild("test-guild").id, channel("test-guild", "general").id) })
     }
   }
 
   @Test
-  fun `test add channel that is already excluded`() {
-    // First add the channel to excluded list
-    runBlocking { guildInfoConnector.addExcludingChannel(testGuild.id, generalChannel.id) }
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `admin makes an excluded channel watched again`() = testBot {
+    fixture()
 
-    // Send command to add channel that is already excluded
-    sendCommand(
-      channelName = defaultGeneralChannelName,
-      command = ExcludeChannelCommand.COMMAND_ADD_TO_EXCLUDE,
-      isAdmin = true
-    )
+    setup {
+      excludeChannel.addViaCommand("test-guild", "general")
+      val result = excludeChannel.removeViaCommand("test-guild", "general")
 
-    // Verify the response message indicates channel is already excluded
-    answerService.verify {
-      messageCount(1)
-      lastMessageContains("I don't watch this channel anyway")
+      assertEquals(1, result.replies.size, "replies: ${result.replies}")
+      assertTrue(result.replies.single().contains("I'm eyeing this channel now"))
+      assertFalse(result.excludedAfter)
+      excludeChannel.expectNotExcluded("test-guild", "general")
     }
   }
 
   @Test
-  fun `test remove channel that is not excluded`() {
-    // Ensure channel is not in excluded list
-    runBlocking { guildInfoConnector.removeExcludingChannel(testGuild.id, generalChannel.id) }
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `excluding twice is a no-op with a reply of its own`() = testBot {
+    fixture()
 
-    // Send command to remove channel that is not excluded
-    sendCommand(
-      channelName = defaultGeneralChannelName,
-      command = ExcludeChannelCommand.COMMAND_REMOVE_FROM_EXCLUDE,
-      isAdmin = true
-    )
+    setup {
+      excludeChannel.addViaCommand("test-guild", "general")
+      val result = excludeChannel.addViaCommand("test-guild", "general", expectReply = ExcludeChannelDsl.ALREADY_EXCLUDED_REPLY)
 
-    // Verify the response message indicates channel is not excluded
-    answerService.verify {
-      messageCount(1)
-      lastMessageContains("I'm watching this channel as it is")
+      assertTrue(result.excludedAfter)
+      excludeChannel.expectExcluded("test-guild", "general")
     }
   }
 
   @Test
-  fun `test non-admin user cannot add channel to excluded list`() {
-    // Send command to add channel to excluded list (should fail for non-admin user)
-    sendCommand(
-      channelName = defaultGeneralChannelName,
-      command = ExcludeChannelCommand.COMMAND_ADD_TO_EXCLUDE,
-      isAdmin = false
-    )
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `watching a channel that is not excluded is a no-op with a reply of its own`() = testBot {
+    fixture()
 
-    // Verify channel was not added to excluded list
-    assertFalse(
-      runBlocking { guildInfoConnector.isChannelExcluded(testGuild.id, generalChannel.id) },
-      "Channel should not be added to excluded list by non-admin"
-    )
+    setup {
+      val result = excludeChannel.removeViaCommand("test-guild", "general", expectReply = ExcludeChannelDsl.NOT_EXCLUDED_REPLY)
 
-    // Verify the response message indicates permission denied
-    answerService.verify {
-      messageCount(1)
-      lastMessageContains("only admins can use this")
+      assertFalse(result.excludedAfter)
+      excludeChannel.expectNotExcluded("test-guild", "general")
     }
   }
 
   @Test
-  fun `test non-admin user cannot remove channel from excluded list`() {
-    // First add the channel to excluded list
-    runBlocking { guildInfoConnector.addExcludingChannel(testGuild.id, generalChannel.id) }
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `only admins may exclude a channel`() = testBot {
+    fixture()
 
-    // Send command to remove channel from excluded list (should fail for non-admin user)
-    sendCommand(
-      channelName = defaultGeneralChannelName,
-      command = ExcludeChannelCommand.COMMAND_REMOVE_FROM_EXCLUDE,
-      isAdmin = false
-    )
+    setup {
+      val result = excludeChannel.addViaCommand("test-guild", "general", userId = "alice", expectReply = ExcludeChannelDsl.ADMINS_ONLY_REPLY)
 
-    // Verify channel was not removed from excluded list
-    assertTrue(
-      runBlocking { guildInfoConnector.isChannelExcluded(testGuild.id, generalChannel.id) },
-      "Channel should not be removed from excluded list by non-admin"
-    )
-
-    // Verify the response message indicates permission denied
-    answerService.verify {
-      messageCount(1)
-      lastMessageContains("only admins can use this")
+      assertEquals(1, result.replies.size, "replies: ${result.replies}")
+      assertFalse(result.excludedAfter, "a rejected command must not exclude the channel")
     }
   }
 
   @Test
-  fun `test command in DM channel fails`() {
-    // Create a direct message scenario
-    sendDirectMessage(
-      command = ExcludeChannelCommand.COMMAND_ADD_TO_EXCLUDE
-    )
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `only admins may make a channel watched again`() = testBot {
+    fixture()
 
-    // Verify response indicates command only works in servers
-    answerService.verify {
-      messageCount(1)
-      lastMessageContains("only applies to servers")
+    setup {
+      excludeChannel.addViaCommand("test-guild", "general")
+      val result = excludeChannel.removeViaCommand("test-guild", "general", userId = "alice", expectReply = ExcludeChannelDsl.ADMINS_ONLY_REPLY)
+
+      assertTrue(result.excludedAfter, "a rejected command must leave the channel excluded")
+      excludeChannel.expectExcluded("test-guild", "general")
     }
   }
 
   @Test
-  fun `test unrelated commands are ignored`() {
-    // Send unrelated command
-    sendCommand(
-      channelName = defaultGeneralChannelName,
-      command = "/shogun-sama unrelated-command",
-      isAdmin = true
-    )
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `exclusion is per channel and per guild`() = testBot {
+    fixture()
 
-    // Verify no response
-    answerService.verify {
-      messageCount(0)
+    setup {
+      excludeChannel.addViaCommand("test-guild", "general")
+    }
+
+    scenario {
+      excludeChannel.expectExcluded("test-guild", "general")
+      excludeChannel.expectNotExcluded("test-guild", "other")
+      excludeChannel.expectNotExcluded("second-guild", "general")
+    }
+  }
+
+  @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `the state follows a sequence of commands in a scenario`() = testBot {
+    fixture()
+
+    scenario {
+      val first = excludeChannel.addViaCommand("test-guild", "general")
+      excludeChannel.expectExcluded("test-guild", "general")
+      excludeChannel.removeViaCommand("test-guild", "general")
+      excludeChannel.expectNotExcluded("test-guild", "general")
+      excludeChannel.addViaCommand("test-guild", "other")
+      excludeChannel.expectExcluded("test-guild", "other")
+      excludeChannel.expectNotExcluded("test-guild", "general")
+      expect("three commands, three replies") {
+        messageSentCount(3)
+        lastMessageContains("if you beg me")
+      }
+      expect("the first result was filled when its step ran") {
+        assertTrue(first.excludedAfter)
+      }
+    }
+  }
+
+  @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `the command in a direct message is answered and changes nothing`() = testBot {
+    fixture()
+
+    setup {
+      val environment = envWithTime.environment
+      environment.sendDirectMessage(resolveUser("admin"), ExcludeChannelCommand.COMMAND_ADD_TO_EXCLUDE)
+      environment.awaitAll()
+
+      val replies = answerService!!.answers.map { it.text }
+      assertEquals(1, replies.size, "replies: $replies")
+      assertTrue(replies.single().contains("only applies to servers"))
+      excludeChannel.expectNotExcluded("test-guild", "general")
+    }
+  }
+
+  @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `the DSL fails when the reply or the state is not what was expected`() = testBot {
+    fixture()
+
+    setup {
+      assertFailsWith<AssertionError> {
+        excludeChannel.addViaCommand("test-guild", "general", expectReply = "no such reply")
+      }
+      // the rejected-command check: alice is refused, so a "success" expectation on her command has to fail
+      assertFailsWith<AssertionError> { excludeChannel.removeViaCommand("test-guild", "general", userId = "alice") }
+      assertFailsWith<AssertionError> { excludeChannel.expectNotExcluded("test-guild", "general") }
+    }
+  }
+
+  @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `unrelated commands and commands with extra text are ignored`() = testBot {
+    fixture()
+
+    scenario {
+      sendMessage("test-guild", "general", "admin", "/shogun-sama unrelated-command")
+      sendMessage("test-guild", "general", "admin", "${ExcludeChannelCommand.COMMAND_ADD_TO_EXCLUDE} please")
+      awaitAll()
+      excludeChannel.expectNotExcluded("test-guild", "general")
+      expect("the bot stays silent") { noMessagesSent() }
     }
   }
 }

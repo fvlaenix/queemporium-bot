@@ -6,11 +6,13 @@ import com.fvlaenix.queemporium.testing.log.expectLogs
 import com.fvlaenix.queemporium.verification.verify
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class OnlinePictureCompareTest : BaseDuplicateCommandTest() {
 
   override fun getFeaturesForTest(): Array<String> {
-    return arrayOf(FeatureKeys.ONLINE_COMPARE, FeatureKeys.MESSAGES_STORE)
+    return arrayOf(FeatureKeys.ONLINE_COMPARE, FeatureKeys.MESSAGES_STORE, FeatureKeys.EXCLUDE_CHANNEL)
   }
 
   @Test
@@ -27,6 +29,27 @@ class OnlinePictureCompareTest : BaseDuplicateCommandTest() {
     sendMessageWithImage(fileName = "next.jpg")
 
     assertEquals(2, mockDuplicateService.countAddImageRequests())
+  }
+
+  @Test
+  fun `a channel excluded by the admin command is not compared until it is watched again`() {
+    val admin = env.createUser("Channel Admin", false)
+    env.createMember(testGuild, admin, isAdmin = true)
+    val excludeChannel = fixture.setup.excludeChannel
+
+    excludeChannel.addViaCommand(testGuild.id, generalChannel.id, userId = admin.id)
+    val ignored = sendMessageWithImage(fileName = "ignored.jpg")
+    assertFalse(
+      mockDuplicateService.addImageMessageIds().contains(ignored.id),
+      "a picture in an excluded channel must not be compared"
+    )
+
+    excludeChannel.removeViaCommand(testGuild.id, generalChannel.id, userId = admin.id)
+    val watched = sendMessageWithImage(fileName = "watched.jpg")
+    assertTrue(
+      mockDuplicateService.addImageMessageIds().contains(watched.id),
+      "a picture in a watched channel is compared again"
+    )
   }
 
   @Test

@@ -77,6 +77,10 @@ class BotTestScenarioContext(private val setupContext: BotTestSetupContext) {
   val advent: AdventDsl
     get() = adventDsl
 
+  private val excludeChannelDsl by lazy { setupContext.excludeChannelWithScenario(scenarioBuilder) }
+  val excludeChannel: ExcludeChannelDsl
+    get() = excludeChannelDsl
+
   private val reactionsDsl by lazy { ReactionsDsl(setupContext, scenarioBuilder) }
   val reactions: ReactionsDsl
     get() = reactionsDsl
@@ -251,6 +255,10 @@ class BotTestSetupContext(
   }
 
   private val adventDsl by lazy { AdventDsl(this) }
+  private val excludeChannelDsl by lazy { ExcludeChannelDsl(this) }
+
+  val excludeChannel: ExcludeChannelDsl
+    get() = excludeChannelDsl
 
   val hallOfFame: HallOfFameDsl
     get() = hallOfFameDsl
@@ -373,6 +381,12 @@ class BotTestSetupContext(
     scenarioBuilder: ScenarioBuilder
   ): DuplicateDsl {
     return DuplicateDsl(this, scenarioBuilder)
+  }
+
+  internal fun excludeChannelWithScenario(
+    scenarioBuilder: ScenarioBuilder
+  ): ExcludeChannelDsl {
+    return ExcludeChannelDsl(this, scenarioBuilder)
   }
 
   internal fun adventWithScenario(
