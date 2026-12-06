@@ -24,6 +24,8 @@ val grpcVersion = "1.68.3"
 val grpcKotlinVersion = "1.4.1"
 val exposedVersion = "0.61.0"
 val h2Version = "2.3.232"
+val flywayVersion = "11.20.3"
+val testcontainersVersion = "1.21.4"
 
 dependencies {
     // grpc
@@ -47,6 +49,8 @@ dependencies {
     // database
     implementation("org.jetbrains.exposed:exposed-core:$exposedVersion")
     implementation("org.jetbrains.exposed:exposed-jdbc:$exposedVersion")
+    implementation("org.flywaydb:flyway-core:$flywayVersion")
+    implementation("org.flywaydb:flyway-mysql:$flywayVersion")
     implementation("mysql:mysql-connector-java:8.0.30")
     implementation("com.zaxxer:HikariCP:5.1.0")
     
@@ -99,6 +103,8 @@ dependencies {
     testImplementation("io.mockk:mockk:1.13.13")
     // H2 used to come transitively with the old monolithic Exposed 0.17; tests need it explicitly now.
     testImplementation("com.h2database:h2:$h2Version")
+    // Real MySQL for the migration tests; they are skipped when Docker is not available.
+    testImplementation("org.testcontainers:mysql:$testcontainersVersion")
 
     // logging
     implementation("ch.qos.logback:logback-classic:1.5.6")

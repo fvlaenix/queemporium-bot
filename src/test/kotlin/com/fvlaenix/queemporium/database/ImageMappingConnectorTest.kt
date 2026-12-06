@@ -1,5 +1,7 @@
 package com.fvlaenix.queemporium.database
 
+import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
+import com.fvlaenix.queemporium.koin.H2_MYSQL_MODE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.sql.Database
@@ -21,8 +23,15 @@ class ImageMappingConnectorTest {
     val dbFile = File.createTempFile("test-image-mapping", ".db")
     dbFile.deleteOnExit()
 
+    val dataSource = DatabaseConfiguration(
+      url = "jdbc:h2:${dbFile.absolutePath};$H2_MYSQL_MODE",
+      driver = "org.h2.Driver",
+      user = "",
+      password = ""
+    ).createDataSource()
+    dataSource.use { DatabaseMigrations.migrate(it) }
     database = Database.connect(
-      url = "jdbc:h2:${dbFile.absolutePath}",
+      url = "jdbc:h2:${dbFile.absolutePath};$H2_MYSQL_MODE",
       driver = "org.h2.Driver",
       user = "",
       password = ""

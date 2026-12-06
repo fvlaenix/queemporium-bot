@@ -1,5 +1,7 @@
 package com.fvlaenix.queemporium.database
 
+import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
+import com.fvlaenix.queemporium.koin.H2_MYSQL_MODE
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
@@ -34,7 +36,11 @@ class ExposedConnectorDispatcherTest {
   fun setup() {
     val dbFile = File.createTempFile("test-dispatcher", ".db")
     dbFile.deleteOnExit()
-    database = Database.connect(url = "jdbc:h2:${dbFile.absolutePath}", driver = "org.h2.Driver")
+    val url = "jdbc:h2:${dbFile.absolutePath};$H2_MYSQL_MODE"
+    DatabaseConfiguration(url = url, driver = "org.h2.Driver", user = "", password = "")
+      .createDataSource()
+      .use { DatabaseMigrations.migrate(it) }
+    database = Database.connect(url = url, driver = "org.h2.Driver")
   }
 
   @AfterEach

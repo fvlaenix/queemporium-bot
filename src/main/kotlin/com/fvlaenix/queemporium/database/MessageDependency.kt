@@ -3,7 +3,6 @@ package com.fvlaenix.queemporium.database
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
-import org.jetbrains.exposed.sql.transactions.transaction
 
 data class MessageDependency(
   val targetMessage: String,
@@ -23,12 +22,6 @@ class MessageDependencyConnector(
   database: Database,
   dispatcher: CoroutineDispatcher
 ) : ExposedConnector(database, dispatcher) {
-  init {
-    transaction(database) {
-      SchemaUtils.create(MessageDependencyTable)
-    }
-  }
-
   suspend fun addDependency(messageDependency: MessageDependency) = tx {
     MessageDependencyTable.insert {
       it[targetMessage] = messageDependency.targetMessage

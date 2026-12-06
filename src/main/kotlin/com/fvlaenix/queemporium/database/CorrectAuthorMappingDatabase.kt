@@ -4,7 +4,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import com.fvlaenix.queemporium.author.AuthorMapper
 import org.jetbrains.exposed.sql.Database
-import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -27,12 +26,6 @@ class CorrectAuthorMappingConnector(
   val database: Database,
   private val dispatcher: CoroutineDispatcher
 ) : AuthorMapper() {
-  init {
-    transaction(database) {
-      SchemaUtils.create(CorrectAuthorMappingTable)
-    }
-  }
-
   override suspend fun authorMapping(): Map<List<String>, List<String>> = withContext(dispatcher) {
     transaction(database) {
       CorrectAuthorMappingTable

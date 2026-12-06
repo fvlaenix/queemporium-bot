@@ -33,12 +33,17 @@ object SharedModules {
 
   /**
    * The only place where a [Database] is created: one HikariCP pool and one Exposed [Database] for the whole bot,
-   * plus one singleton per connector (so `SchemaUtils.create` runs once per connector).
+   * plus one singleton per connector. The schema is migrated with Flyway ([DatabaseMigrations]) before the [Database]
+   * exists, so no connector is ever built on an outdated schema.
    * Requires a [DatabaseConfiguration] in Koin (see [databaseConfigModule]).
    */
   val databaseModule = module {
     single<HikariDataSource> { get<DatabaseConfiguration>().createDataSource() } onClose { it?.close() }
-    single<Database> { get<HikariDataSource>().toDatabase() }
+    single<Database> {
+      val dataSource = get<HikariDataSource>()
+      DatabaseMigrations.migrate(dataSource)
+      dataSource.toDatabase()
+    }
 
     single { AuthorDataConnector(get(), get<BotCoroutineProvider>().dbPool) }
     single { CorrectAuthorMappingConnector(get(), get<BotCoroutineProvider>().dbPool) }

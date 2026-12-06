@@ -5,7 +5,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
-import org.jetbrains.exposed.sql.transactions.transaction
 
 data class MessageDuplicateData(
   val messageId: String,
@@ -52,12 +51,6 @@ class MessageDuplicateDataConnector(
   database: Database,
   dispatcher: CoroutineDispatcher
 ) : ExposedConnector(database, dispatcher) {
-  init {
-    transaction(database) {
-      SchemaUtils.create(MessageDuplicateDataTable)
-    }
-  }
-
   suspend fun add(messageDuplicateData: MessageDuplicateData) = tx {
     val existing =
       MessageDuplicateDataTable.selectAll().where { MessageDuplicateDataTable.messageId eq messageDuplicateData.messageId }

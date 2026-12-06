@@ -4,7 +4,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.*
-import org.jetbrains.exposed.sql.transactions.transaction
 
 data class GuildInfo(
   val guildId: String,
@@ -24,12 +23,6 @@ class GuildInfoConnector(
   database: Database,
   dispatcher: CoroutineDispatcher
 ) : ExposedConnector(database, dispatcher) {
-  init {
-    transaction(database) {
-      SchemaUtils.create(GuildInfoTable)
-    }
-  }
-
   suspend fun getGuildInfo(guildId: String): GuildInfo? = tx {
     val guild = GuildInfoTable.selectAll().where { GuildInfoTable.guildId eq guildId }
     if (guild.count() > 0) get(guild.single())

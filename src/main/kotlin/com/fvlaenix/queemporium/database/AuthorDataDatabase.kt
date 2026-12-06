@@ -3,7 +3,6 @@ package com.fvlaenix.queemporium.database
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
-import org.jetbrains.exposed.sql.transactions.transaction
 
 data class AuthorData(
   val authorId: String,
@@ -25,12 +24,6 @@ class AuthorDataConnector(
   database: Database,
   dispatcher: CoroutineDispatcher
 ) : ExposedConnector(database, dispatcher) {
-  init {
-    transaction(database) {
-      SchemaUtils.create(AuthorDataTable)
-    }
-  }
-
   suspend fun replaceAuthors(authors: List<AuthorData>, guildId: String) = tx {
     AuthorDataTable.deleteWhere { AuthorDataTable.guildId eq guildId }
 

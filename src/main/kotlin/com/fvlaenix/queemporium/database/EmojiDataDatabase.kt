@@ -6,7 +6,6 @@ import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.greater
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.greaterEq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.lessEq
-import org.jetbrains.exposed.sql.transactions.transaction
 
 data class EmojiData(
   val messageId: String,
@@ -36,12 +35,6 @@ class EmojiDataConnector(
   database: Database,
   dispatcher: CoroutineDispatcher
 ) : ExposedConnector(database, dispatcher) {
-  init {
-    transaction(database) {
-      SchemaUtils.create(EmojiDataTable)
-    }
-  }
-
   private fun insertUnderTransaction(emojiData: EmojiData) {
     if (EmojiDataTable.selectAll().where {
         (EmojiDataTable.emojiId eq emojiData.emojiId) and

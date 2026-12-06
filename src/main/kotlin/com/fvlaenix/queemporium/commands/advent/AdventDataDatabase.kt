@@ -4,7 +4,6 @@ import com.fvlaenix.queemporium.database.ExposedConnector
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
-import org.jetbrains.exposed.sql.transactions.transaction
 
 data class AdventData(
   val messageId: String,
@@ -28,12 +27,6 @@ class AdventDataConnector(
   database: Database,
   dispatcher: CoroutineDispatcher
 ) : ExposedConnector(database, dispatcher) {
-  init {
-    transaction(database) {
-      SchemaUtils.create(AdventDataTable)
-    }
-  }
-
   suspend fun initializeAdvent(adventsData: List<AdventData>) = tx {
     if (adventsData.isEmpty()) return@tx
 

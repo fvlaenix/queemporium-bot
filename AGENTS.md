@@ -39,7 +39,9 @@ Do not preserve outdated docs behavior if code differs.
 - `src/main/kotlin/com/fvlaenix/queemporium/features`: feature keys, definitions, loader, shared module definitions.
 - `src/main/kotlin/com/fvlaenix/queemporium/configuration`: application, DB, duplicate-image, S3 config loaders.
 - `src/main/kotlin/com/fvlaenix/queemporium/service`: service contracts and implementations.
-- `src/main/kotlin/com/fvlaenix/queemporium/database`: Exposed connectors and persistence tables.
+- `src/main/kotlin/com/fvlaenix/queemporium/database`: Exposed connectors and persistence tables. They never create
+  tables: the schema is owned by Flyway migrations in `src/main/resources/db/migration` (see
+  `docs/database_migrations.md`); a change to a table object needs a new `V<N>__*.sql`.
 - `src/test/kotlin/com/fvlaenix/queemporium`: test bootstrap, fixture DSL, scenario DSL, virtual time, log enforcement.
 - `src/main/resources`: default local config/resources (`application.properties`, yaml/properties samples, `logback.xml`).
 - `discord-bots-rpc`: `.proto` contracts used by Gradle protobuf generation.

@@ -4,7 +4,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import net.dv8tion.jda.api.entities.Message
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
-import org.jetbrains.exposed.sql.transactions.transaction
 
 data class MessageData(
   val messageId: String,
@@ -43,12 +42,6 @@ class MessageDataConnector(
   database: Database,
   dispatcher: CoroutineDispatcher
 ) : ExposedConnector(database, dispatcher) {
-  init {
-    transaction(database) {
-      SchemaUtils.create(MessageDataTable)
-    }
-  }
-
   suspend fun add(messageData: MessageData) = tx {
     val message = MessageDataTable.selectAll().where { MessageDataTable.messageId eq messageData.messageId }
     if (message.count() > 0) return@tx

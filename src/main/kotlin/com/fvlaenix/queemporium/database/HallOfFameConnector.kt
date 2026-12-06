@@ -3,7 +3,6 @@ package com.fvlaenix.queemporium.database
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
-import org.jetbrains.exposed.sql.transactions.transaction
 
 enum class HallOfFameState {
   NOT_SELECTED,
@@ -58,12 +57,6 @@ class HallOfFameConnector(
   database: Database,
   dispatcher: CoroutineDispatcher
 ) : ExposedConnector(database, dispatcher) {
-  init {
-    transaction(database) {
-      SchemaUtils.create(HallOfFameInfoTable, HallOfFameMessagesTable)
-    }
-  }
-
   suspend fun setHallOfFameInfo(guildId: String, channelId: String, threshold: Int) = tx {
     val existing = HallOfFameInfoTable.selectAll().where { HallOfFameInfoTable.guildId eq guildId }.count() > 0
     if (existing) {
