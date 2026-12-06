@@ -118,9 +118,6 @@ class LongTermEmojiesStoreCommandTest : BaseEmojiStoreCommandTest() {
       single {
         LongTermEmojiesStoreCommandConfig(
           distanceInDays = 1,
-          guildThreshold = 1,
-          channelThreshold = 2,
-          messageThreshold = 2,
           emojisThreshold = 2,
           isShuffle = true // Enable shuffling
         )

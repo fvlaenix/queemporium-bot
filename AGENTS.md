@@ -171,7 +171,8 @@ Do not preserve outdated docs behavior if code differs.
     - `pixiv-compressed-detector`, `author-collect`, `author-mapping`, `exclude-channel`
     - `messages-store`, `dependent-deleter`, `set-duplicate-channel`
     - `hall-of-fame`, `set-hall-of-fame`, `hall-of-fame-oldest`, `advent`
-    - `online-emoji-store`, `long-term-emoji-store`
+    - `online-emoji-store`, `long-term-emoji-store` (params `guildThreshold`/`channelThreshold`/`messageThreshold` are removed;
+      old YAML may still contain them: they are ignored with a WARN, see `DeprecatedParams`)
 - Database + Duplicate image service:
     - `upload-pictures`, `revenge-pictures`, `online-picture-compare`
 - Database + S3:

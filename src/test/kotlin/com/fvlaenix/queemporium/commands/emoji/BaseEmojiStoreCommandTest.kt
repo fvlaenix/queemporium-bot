@@ -58,18 +58,12 @@ abstract class BaseEmojiStoreCommandTest : BaseKoinTest() {
         single {
           OnlineEmojiesStoreCommandConfig(
             distanceInDays = 7,
-            guildThreshold = 2,
-            channelThreshold = 2,
-            messageThreshold = 4,
             emojisThreshold = 4
           )
         }
         single {
           LongTermEmojiesStoreCommandConfig(
             distanceInDays = 30,
-            guildThreshold = 2,
-            channelThreshold = 2,
-            messageThreshold = 4,
             emojisThreshold = 4,
             isShuffle = false
           )

@@ -141,6 +141,11 @@ missing or has `enabled: false`, the bot does not start and logs which feature n
 Optional: `online-emoji-store` also triggers Hall of Fame posting when `hall-of-fame` is enabled; without it reactions are
 stored but nothing is posted (the log says so at start).
 
+Params of `online-emoji-store`: `distanceInDays` (default 7), `emojisThreshold` (16). Params of `long-term-emoji-store`:
+`distanceInDays` (7), `emojisThreshold` (16), `isShuffle` (true), `retryDelaySeconds` (300).
+The former `guildThreshold`, `channelThreshold` and `messageThreshold` params of both features no longer do anything.
+A YAML that still has them keeps loading: they are ignored and a `WARN` is logged once at start; remove them when convenient.
+
 Reference sample config in repository: `src/main/resources/bot-properties.yaml` (replace secrets with your own values).
 
 ## Project Layout

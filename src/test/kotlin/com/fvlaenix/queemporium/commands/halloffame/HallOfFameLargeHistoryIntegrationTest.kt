@@ -33,9 +33,6 @@ class HallOfFameLargeHistoryIntegrationTest : BaseKoinTest() {
       single {
         OnlineEmojiesStoreCommandConfig(
           distanceInDays = 120,
-          guildThreshold = 1,
-          channelThreshold = 1,
-          messageThreshold = 1,
           emojisThreshold = 10
         )
       }

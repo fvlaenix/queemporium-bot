@@ -24,9 +24,6 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
       single {
         OnlineEmojiesStoreCommandConfig(
           distanceInDays = 7,
-          guildThreshold = 1,
-          channelThreshold = 1,
-          messageThreshold = 1,
           emojisThreshold = 10
         )
       }
@@ -93,9 +90,6 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
       single {
         OnlineEmojiesStoreCommandConfig(
           distanceInDays = 7,
-          guildThreshold = 1,
-          channelThreshold = 1,
-          messageThreshold = 1,
           emojisThreshold = 10
         )
       }
@@ -126,9 +120,6 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
       single {
         OnlineEmojiesStoreCommandConfig(
           distanceInDays = 7,
-          guildThreshold = 1,
-          channelThreshold = 1,
-          messageThreshold = 1,
           emojisThreshold = 10
         )
       }
@@ -175,9 +166,6 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
       single {
         OnlineEmojiesStoreCommandConfig(
           distanceInDays = 7,
-          guildThreshold = 1,
-          channelThreshold = 1,
-          messageThreshold = 1,
           emojisThreshold = 10
         )
       }
@@ -244,9 +232,6 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
       single {
         OnlineEmojiesStoreCommandConfig(
           distanceInDays = 7,
-          guildThreshold = 1,
-          channelThreshold = 1,
-          messageThreshold = 1,
           emojisThreshold = 10
         )
       }
@@ -313,9 +298,6 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
       single {
         OnlineEmojiesStoreCommandConfig(
           distanceInDays = 7,
-          guildThreshold = 1,
-          channelThreshold = 1,
-          messageThreshold = 1,
           emojisThreshold = 10
         )
       }
@@ -387,9 +369,6 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
       single {
         OnlineEmojiesStoreCommandConfig(
           distanceInDays = 7,
-          guildThreshold = 1,
-          channelThreshold = 1,
-          messageThreshold = 1,
           emojisThreshold = 10
         )
       }
@@ -465,9 +444,6 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
       single {
         OnlineEmojiesStoreCommandConfig(
           distanceInDays = 7,
-          guildThreshold = 1,
-          channelThreshold = 1,
-          messageThreshold = 1,
           emojisThreshold = 10
         )
       }
