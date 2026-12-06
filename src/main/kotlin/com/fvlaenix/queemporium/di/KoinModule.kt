@@ -10,6 +10,7 @@ import com.fvlaenix.queemporium.service.AnswerServiceImpl
 import com.fvlaenix.queemporium.service.DuplicateImageService
 import com.fvlaenix.queemporium.service.DuplicateImageServiceImpl
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import java.util.logging.Logger
 
 private val LOG = Logger.getLogger("KoinModule")
@@ -30,5 +31,5 @@ val coreServiceModule = module {
 
 val duplicateImageServiceModule = module {
   single { DuplicateImageServiceConfig.load(get()) }
-  single<DuplicateImageService> { DuplicateImageServiceImpl(get()) }
+  single<DuplicateImageService> { DuplicateImageServiceImpl(get()) } onClose { (it as? AutoCloseable)?.close() }
 }

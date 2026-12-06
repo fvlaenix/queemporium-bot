@@ -13,8 +13,13 @@ import kotlinx.coroutines.flow.onEach
 import net.dv8tion.jda.api.events.message.MessageDeleteEvent
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent
 import net.dv8tion.jda.api.events.session.ReadyEvent
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.seconds
 
 private val LOG = Logging.getLogger(OnlinePictureCompare::class.java)
+
+/** Minimum pause between checks of the duplicate images service while it is down. */
+private val RECOVERY_INTERVAL = 30.seconds
 
 class OnlinePictureCompare(
   guildInfoConnector: GuildInfoConnector,
@@ -31,14 +36,22 @@ class OnlinePictureCompare(
 ) {
   @OptIn(DelicateCoroutinesApi::class)
   private val comparingContext = newFixedThreadPoolContext(10, "Online Compare Image")
+  @Volatile
   private var compressSize: CompressSize? = null
+  @Volatile
+  private var readyEvent: ReadyEvent? = null
+  private val lastProbeAt = AtomicLong(0)
 
   private val flowCollectorScope = CoroutineScope(SupervisorJob() + coroutineProvider.botPool)
   private var receivedCollectorJob: Job? = null
   private var deletedCollectorJob: Job? = null
 
   override suspend fun onReadySuspend(event: ReadyEvent) {
-    compressSize = duplicateImageService.checkServerAliveness(event)
+    readyEvent = event
+    probeCompressSize(event)
+    if (compressSize == null) {
+      LOG.warn("Duplicate images service is unavailable, picture comparison is off until it comes back")
+    }
 
     receivedCollectorJob = messagesStoreCommand.received
       .onEach { receivedEvent ->
@@ -69,6 +82,27 @@ class OnlinePictureCompare(
       .launchIn(flowCollectorScope)
   }
 
+  private suspend fun probeCompressSize(event: ReadyEvent) {
+    lastProbeAt.set(System.currentTimeMillis())
+    compressSize = duplicateImageService.checkServerAliveness(event)
+  }
+
+  /**
+   * Returns the compress size, re-checking the service (at most once per [RECOVERY_INTERVAL]) if it was down at
+   * startup. Null means the service is still unavailable and the picture must be skipped.
+   */
+  private suspend fun currentCompressSize(): CompressSize? {
+    compressSize?.let { return it }
+    val event = readyEvent ?: return null
+    val last = lastProbeAt.get()
+    val now = System.currentTimeMillis()
+    if (now - last >= RECOVERY_INTERVAL.inWholeMilliseconds && lastProbeAt.compareAndSet(last, now)) {
+      compressSize = duplicateImageService.checkServerAliveness(event)
+      if (compressSize != null) LOG.info("Duplicate images service is back, picture comparison is on")
+    }
+    return compressSize
+  }
+
   private suspend fun handleMessageReceived(event: MessageReceivedEvent) {
     if (!event.isFromGuild) return
     val message = event.message
@@ -76,9 +110,14 @@ class OnlinePictureCompare(
       guildInfoConnector.isChannelExcluded(message.guildId!!, message.channelId) ||
       guildInfoConnector.getDuplicateInfoChannel(message.guildId!!) == message.channelId
     ) return
+    val currentCompressSize = currentCompressSize()
+    if (currentCompressSize == null) {
+      LOG.warn("Skipping picture comparison for message ${event.messageId}: duplicate images service is unavailable")
+      return
+    }
     coroutineScope {
       launch(comparingContext + EXCEPTION_HANDLER) {
-        getMessage(compressSize!!, message)
+        getMessage(currentCompressSize, message)
       }
     }
   }

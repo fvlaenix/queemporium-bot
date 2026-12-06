@@ -45,7 +45,9 @@ class UploadPicturesCommand(
       if (messageDuplicateDataConnector.exists(messageData.messageId)) return@runOverOld
 
       withContext(coroutineContext + CoroutineUtils.CurrentMessageMessageProblemHandler()) {
-        assert(coroutineContext[CoroutineUtils.CURRENT_MESSAGE_EXCEPTION_CONTEXT_KEY] != null)
+        check(coroutineContext[CoroutineUtils.CURRENT_MESSAGE_EXCEPTION_CONTEXT_KEY] != null) {
+        "Message problem handler is missing in coroutine context"
+      }
         duplicateImageService.addImageWithCheck(
           message = message,
           compressSize = compressSize,

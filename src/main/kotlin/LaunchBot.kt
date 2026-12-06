@@ -6,6 +6,7 @@ import com.fvlaenix.queemporium.di.coreServiceModule
 import com.fvlaenix.queemporium.features.FeatureLoader
 import com.fvlaenix.queemporium.utils.Logging
 import org.koin.core.context.GlobalContext.startKoin
+import org.koin.core.context.GlobalContext.stopKoin
 import org.slf4j.bridge.SLF4JBridgeHandler
 
 class LaunchBot
@@ -26,6 +27,9 @@ fun main() {
       coreServiceModule
     )
   }.koin
+
+  // Closes singletons with onClose handlers, e.g. the gRPC channel to duplicate-images
+  Runtime.getRuntime().addShutdownHook(Thread({ stopKoin() }, "koin-shutdown"))
 
   launchBotLog.info("Loading feature modules")
   val botConfiguration = koin.get<BotConfiguration>()
