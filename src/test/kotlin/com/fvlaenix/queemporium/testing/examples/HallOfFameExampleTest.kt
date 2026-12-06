@@ -35,7 +35,7 @@ class HallOfFameExampleTest : BaseKoinTest() {
 
     setup {
       hallOfFame.seedMessageToCount("test-guild", "general", messageIndex = 0, count = 5)
-      hallOfFame.configureHallOfFameBlocking("test-guild", "hall-of-fame", threshold = 5, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hall-of-fame", threshold = 5, adminUserId = "admin")
     }
 
     scenario {
@@ -82,7 +82,7 @@ class HallOfFameExampleTest : BaseKoinTest() {
     setup {
       hallOfFame.seedMessageToCount("my-guild", "general", messageIndex = 0, count = 3)
       hallOfFame.seedMessageToCount("my-guild", "general", messageIndex = 1, count = 4)
-      hallOfFame.configureHallOfFameBlocking("my-guild", "hall-of-fame", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("my-guild", "hall-of-fame", threshold = 3, adminUserId = "admin")
     }
 
     scenario {
@@ -145,12 +145,12 @@ class HallOfFameExampleTest : BaseKoinTest() {
         userIds = listOf("charlie")
       )
 
-      hallOfFame.configureHallOfFameBlocking("emoji-guild", "hall-of-fame", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("emoji-guild", "hall-of-fame", threshold = 3, adminUserId = "admin")
     }
 
     scenario {
       hallOfFame.triggerRetrieveJob()
-      hallOfFame.approveBacklog("emoji-guild")
+      hallOfFame.approveBacklogViaCommand("emoji-guild", "hall-of-fame")
 
       advanceTime(kotlin.time.Duration.parse("10h"))
       awaitAll()

@@ -36,7 +36,7 @@ class HallOfFameOldestCommandTest : BaseKoinTest() {
 
     setup {
       hallOfFame.seedMessageToCount("test-guild", "general", messageIndex = 0, count = 3)
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
     }
 
     scenario {

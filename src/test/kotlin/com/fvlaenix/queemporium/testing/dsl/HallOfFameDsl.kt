@@ -2,6 +2,7 @@ package com.fvlaenix.queemporium.testing.dsl
 
 import com.fvlaenix.queemporium.commands.halloffame.HallOfFameCommand
 import com.fvlaenix.queemporium.database.EmojiData
+import com.fvlaenix.queemporium.database.HallOfFameInfo
 import com.fvlaenix.queemporium.database.HallOfFameState
 import com.fvlaenix.queemporium.database.MessageEmojiData
 import com.fvlaenix.queemporium.testing.fixture.awaitAll
@@ -20,64 +21,234 @@ class HallOfFameDsl(
 ) {
   private val hallOfFameConnector get() = setupContext.hallOfFameConnector
 
+  /**
+   * Configures Hall of Fame by sending the real `/shogun-sama set-hall-of-fame <threshold> <channel>` command as an
+   * admin (guild/admin checks, threshold and channel validation and the histogram reply all run for real), and then
+   * checks the outcome: the success reply and, through `HallOfFameConnector.getHallOfFameInfo`, the stored
+   * configuration.
+   *
+   * **Use commands to configure, connectors to verify.** Seed messages and reactions with the fixture or
+   * [seedMessageToCount], configure with this method, verify with [expectQueued] / [expectNotQueued].
+   *
+   * By default the command is typed in the Hall of Fame channel itself (`this-channel`); pass [commandChannelId]
+   * to type it elsewhere, which sends the channel id instead. Outside a `scenario { }` the command is processed
+   * before the method returns; inside a scenario it is queued as a step and the returned
+   * [HallOfFameCommandResult] is filled when that step has run.
+   *
+   * @param expectError when `null` the configuration must succeed; otherwise the command must be rejected (the stored
+   * configuration stays as it was) with a reply containing this text, e.g. "Threshold must be a positive number".
+   */
+  fun configureViaCommand(
+    guildId: String,
+    hallOfFameChannelId: String,
+    threshold: Int = 5,
+    adminUserId: String = "admin",
+    commandChannelId: String? = null,
+    expectError: String? = null
+  ): HallOfFameCommandResult {
+    val targetChannelId = setupContext.channel(guildId, hallOfFameChannelId).id
+    val channelSpec = if (commandChannelId == null) "this-channel" else targetChannelId
+    return sendSetHallOfFame(
+      guildId = guildId,
+      commandChannelId = commandChannelId ?: hallOfFameChannelId,
+      adminUserId = adminUserId,
+      arguments = "$threshold $channelSpec",
+      expectError = expectError,
+      expectedInfo = HallOfFameInfo(setupContext.guild(guildId).id, targetChannelId, threshold)
+    )
+  }
+
+  /**
+   * Like [configureViaCommand], but sends [arguments] (everything after `/shogun-sama set-hall-of-fame`) as they are,
+   * to test malformed input: `"0 this-channel"`, `"abc this-channel"`, `"5"`, `"5 no-such-channel"`.
+   */
+  fun configureViaCommand(
+    guildId: String,
+    commandChannelId: String,
+    adminUserId: String = "admin",
+    arguments: String,
+    expectError: String? = null
+  ): HallOfFameCommandResult = sendSetHallOfFame(guildId, commandChannelId, adminUserId, arguments, expectError, null)
+
+  private fun sendSetHallOfFame(
+    guildId: String,
+    commandChannelId: String,
+    adminUserId: String,
+    arguments: String,
+    expectError: String?,
+    expectedInfo: HallOfFameInfo?
+  ): HallOfFameCommandResult {
+    val commandText = "$SET_HALL_OF_FAME_COMMAND $arguments"
+    val realGuildId = setupContext.guild(guildId).id
+    ScenarioTraceCollector.logDslAction(
+      mapOf(
+        "action" to "hof.configureViaCommand",
+        "guildId" to guildId,
+        "commandChannelId" to commandChannelId,
+        "adminUserId" to adminUserId,
+        "command" to commandText,
+        "expectError" to expectError
+      )
+    )
+
+    val result = HallOfFameCommandResult()
+    var repliesBefore = 0
+    var infoBefore: HallOfFameInfo? = null
+    val remember: suspend () -> Unit = {
+      repliesBefore = setupContext.answerService?.answers?.size ?: 0
+      infoBefore = hallOfFameConnector.getHallOfFameInfo(realGuildId)
+    }
+    val verify: suspend () -> Unit = {
+      val replies = setupContext.answerService?.answers?.drop(repliesBefore)?.map { it.text } ?: emptyList()
+      val infoAfter = hallOfFameConnector.getHallOfFameInfo(realGuildId)
+      result.fill(replies)
+      ScenarioTraceCollector.logDslDbCheck(
+        mapOf("check" to "hof.configureViaCommand", "info" to infoAfter, "replies" to replies)
+      )
+      if (expectError == null) {
+        if (replies.none { it.contains(CONFIGURED_REPLY) }) {
+          throw AssertionError("`$commandText` was not accepted: expected '$CONFIGURED_REPLY', got $replies")
+        }
+        if (expectedInfo != null && infoAfter != expectedInfo) {
+          throw AssertionError("Hall of Fame configuration is $infoAfter, expected $expectedInfo")
+        }
+      } else {
+        if (replies.none { it.contains(expectError) }) {
+          throw AssertionError("Expected a reply containing '$expectError' for `$commandText`, got: $replies")
+        }
+        if (infoAfter != infoBefore) {
+          throw AssertionError("Rejected `$commandText` must not change the configuration: $infoBefore -> $infoAfter")
+        }
+      }
+    }
+
+    if (scenarioBuilder != null) {
+      scenarioBuilder.expect("hof.configureViaCommand: remember state") { remember() }
+      scenarioBuilder.sendMessage(guildId, commandChannelId, adminUserId, commandText)
+      scenarioBuilder.awaitAll("hof.configureViaCommand")
+      scenarioBuilder.expect("hof.configureViaCommand: check result") { verify() }
+      return result
+    }
+
+    val guild = setupContext.guild(guildId)
+    val channel = setupContext.channel(guild, commandChannelId)
+    val adminUser = setupContext.resolveUser(adminUserId)
+    runBlocking {
+      remember()
+      setupContext.envWithTime.environment.sendMessage(
+        guildName = guild.name,
+        channelName = channel.name,
+        user = adminUser,
+        message = commandText
+      )
+      setupContext.envWithTime.awaitAll()
+      verify()
+    }
+    return result
+  }
+
+  /**
+   * Approves the backlog like an admin does, with the real `/shogun-sama hall-of-fame oldest <max-age>` command
+   * (needs the `HALL_OF_FAME_OLDEST` feature). Candidates above the threshold are queued by the command itself.
+   * [maxAge] is `<n>h`, `<n>d` or `<n>w`. Expects the "Backlog approved!" reply, or, with [expectError], a rejection.
+   */
+  suspend fun approveBacklogViaCommand(
+    guildId: String,
+    commandChannelId: String,
+    maxAge: String = "90d",
+    adminUserId: String = "admin",
+    expectError: String? = null
+  ): HallOfFameCommandResult {
+    val commandText = "$OLDEST_COMMAND $maxAge"
+    ScenarioTraceCollector.logDslAction(
+      mapOf(
+        "action" to "hof.approveBacklogViaCommand",
+        "guildId" to guildId,
+        "command" to commandText,
+        "expectError" to expectError
+      )
+    )
+    val guild = setupContext.guild(guildId)
+    val channel = setupContext.channel(guild, commandChannelId)
+    val repliesBefore = setupContext.answerService?.answers?.size ?: 0
+    setupContext.envWithTime.environment.sendMessage(
+      guildName = guild.name,
+      channelName = channel.name,
+      user = setupContext.resolveUser(adminUserId),
+      message = commandText
+    )
+    setupContext.envWithTime.awaitAll()
+
+    val replies = setupContext.answerService?.answers?.drop(repliesBefore)?.map { it.text } ?: emptyList()
+    val expected = expectError ?: "Backlog approved!"
+    if (replies.none { it.contains(expected) }) {
+      throw AssertionError("Expected a reply containing '$expected' for `$commandText`, got: $replies")
+    }
+    return HallOfFameCommandResult().also { it.fill(replies) }
+  }
+
+  @Deprecated(
+    "Use configureViaCommand: it sends the same command and also checks the reply and the stored configuration",
+    ReplaceWith("configureViaCommand(guildId, hallOfFameChannelId, threshold, adminUserId)")
+  )
   fun configure(
     guildId: String,
     hallOfFameChannelId: String,
     threshold: Int = 5,
     adminUserId: String = "admin"
   ) {
-    ScenarioTraceCollector.logDslAction(
-      mapOf(
-        "action" to "hof.configure",
-        "guildId" to guildId,
-        "channelId" to hallOfFameChannelId,
-        "threshold" to threshold,
-        "adminUserId" to adminUserId
-      )
-    )
-    val commandMessage = "/shogun-sama set-hall-of-fame $threshold this-channel"
-
-    if (scenarioBuilder != null) {
-      scenarioBuilder.sendMessage(guildId, hallOfFameChannelId, adminUserId, commandMessage)
-      scenarioBuilder.awaitAll("hof.configure")
-      return
-    }
-
-    val guild = setupContext.guild(guildId)
-    val channel = setupContext.channel(guild, hallOfFameChannelId)
-    val adminUser = setupContext.resolveUser(adminUserId)
-
-    setupContext.envWithTime.environment.sendMessage(
-      guildName = guild.name,
-      channelName = channel.name,
-      user = adminUser,
-      message = commandMessage
-    )
-    runBlocking { setupContext.envWithTime.awaitAll() }
+    configureViaCommand(guildId, hallOfFameChannelId, threshold, adminUserId)
   }
 
+  @Deprecated(
+    "Use configureViaCommand",
+    ReplaceWith("configureViaCommand(guildId, hallOfFameChannelId, threshold, adminUserId)")
+  )
   fun configureBlocking(
     guildId: String,
     hallOfFameChannelId: String,
     threshold: Int = 5,
     adminUserId: String = "admin"
-  ) = configure(guildId, hallOfFameChannelId, threshold, adminUserId)
+  ) {
+    configureViaCommand(guildId, hallOfFameChannelId, threshold, adminUserId)
+  }
 
+  @Deprecated(
+    "Use configureViaCommand",
+    ReplaceWith("configureViaCommand(guildId, hallOfFameChannelId, threshold, adminUserId)")
+  )
   fun configureHallOfFame(
     guildId: String,
     hallOfFameChannelId: String,
     threshold: Int = 5,
     adminUserId: String = "admin"
-  ) = configure(guildId, hallOfFameChannelId, threshold, adminUserId)
+  ) {
+    configureViaCommand(guildId, hallOfFameChannelId, threshold, adminUserId)
+  }
 
+  @Deprecated(
+    "Use configureViaCommand",
+    ReplaceWith("configureViaCommand(guildId, hallOfFameChannelId, threshold, adminUserId)")
+  )
   fun configureHallOfFameBlocking(
     guildId: String,
     hallOfFameChannelId: String,
     threshold: Int = 5,
     adminUserId: String = "admin"
-  ) = configureBlocking(guildId, hallOfFameChannelId, threshold, adminUserId)
+  ) {
+    configureViaCommand(guildId, hallOfFameChannelId, threshold, adminUserId)
+  }
 
+  /**
+   * Marks the backlog as approved straight in `HallOfFameConnector`, skipping the admin command.
+   * Use [approveBacklogViaCommand] (`/shogun-sama hall-of-fame oldest <max-age>`) instead.
+   */
+  @Deprecated(
+    "Writes to the connector. Send the real command: hallOfFame.approveBacklogViaCommand(guildId, channelId, \"90d\")",
+    ReplaceWith("approveBacklogViaCommand(guildId, TODO(\"channel the command is typed in\"), \"\${maxAgeDays}d\")")
+  )
   fun approveBacklog(
+
     guildId: String,
     maxAgeDays: Long = 90
   ) {
@@ -324,5 +495,22 @@ class HallOfFameDsl(
     )
     timeController.advanceTime(duration)
     setupContext.envWithTime.awaitAll()
+  }
+}
+
+private const val SET_HALL_OF_FAME_COMMAND = "/shogun-sama set-hall-of-fame"
+private const val OLDEST_COMMAND = "/shogun-sama hall-of-fame oldest"
+private const val CONFIGURED_REPLY = "Hall of Fame configured successfully"
+
+/**
+ * The bot's replies to a Hall of Fame command. When the command was queued in a `scenario { }`, the replies are
+ * filled in once that step has run.
+ */
+class HallOfFameCommandResult {
+  var replies: List<String> = emptyList()
+    private set
+
+  internal fun fill(replies: List<String>) {
+    this.replies = replies
   }
 }

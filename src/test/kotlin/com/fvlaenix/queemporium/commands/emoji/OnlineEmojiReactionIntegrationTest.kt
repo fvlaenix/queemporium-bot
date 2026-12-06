@@ -55,7 +55,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
 
     scenario {
       // Configure Hall of Fame by sending command message
-      hallOfFame.configureHallOfFame("test-guild", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
 
       // Trigger OnlineEmojiesStoreCommand periodic job to scan and add messages to database
       advanceTime(12.hours)
@@ -208,7 +208,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
 
     scenario {
       // Configure Hall of Fame by sending command message
-      hallOfFame.configureHallOfFame("test-guild", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
 
       // Trigger OnlineEmojiesStoreCommand periodic job to scan and add messages to database
       advanceTime(12.hours)
@@ -275,7 +275,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
 
     scenario {
       // Configure Hall of Fame by sending command message
-      hallOfFame.configureHallOfFame("test-guild", "hof", threshold = 5, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 5, adminUserId = "admin")
 
       // Trigger OnlineEmojiesStoreCommand periodic job to scan and add messages to database
       advanceTime(12.hours)
@@ -344,7 +344,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
 
     scenario {
       // Configure Hall of Fame by sending command message
-      hallOfFame.configureHallOfFame("test-guild", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
 
       // Trigger OnlineEmojiesStoreCommand periodic job to scan and add messages to database
       advanceTime(12.hours)
@@ -424,8 +424,8 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
 
     scenario {
       // Configure Hall of Fame for both guilds by sending command messages
-      hallOfFame.configureHallOfFame("guild1", "hof", threshold = 2, adminUserId = "admin")
-      hallOfFame.configureHallOfFame("guild2", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("guild1", "hof", threshold = 2, adminUserId = "admin")
+      hallOfFame.configureViaCommand("guild2", "hof", threshold = 3, adminUserId = "admin")
 
       // Trigger OnlineEmojiesStoreCommand periodic job to scan and add messages to database
       advanceTime(12.hours)
@@ -497,7 +497,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
 
     scenario {
       // Configure Hall of Fame with threshold of 3
-      hallOfFame.configureHallOfFame("test-guild", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
 
       // Trigger OnlineEmojiesStoreCommand periodic job to scan and add messages to database
       advanceTime(12.hours)

@@ -99,7 +99,7 @@ class HallOfFameServiceRaceTest : BaseKoinTest() {
     fixture()
     setup {
       hallOfFame.seedMessageToCount("test-guild", "general", 0, count = 3)
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
     }
 
     scenario {
@@ -134,7 +134,7 @@ class HallOfFameServiceRaceTest : BaseKoinTest() {
     fixture()
     setup {
       hallOfFame.seedMessageToCount("test-guild", "general", 0, count = 3)
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
     }
 
     scenario {
@@ -162,7 +162,7 @@ class HallOfFameServiceRaceTest : BaseKoinTest() {
     fixture()
     setup {
       hallOfFame.seedMessageToCount("test-guild", "general", 0, count = 3)
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
     }
     expectLogs {
       warn(SERVICE_LOGGER, count = 1, messageContains = "failed to send")
@@ -198,7 +198,7 @@ class HallOfFameServiceRaceTest : BaseKoinTest() {
     fixture()
     setup {
       hallOfFame.seedMessageToCount("test-guild", "general", 0, count = 3)
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
     }
     expectLogs {
       error(SERVICE_LOGGER, count = 1, messageContains = "Failed to post Hall of Fame message")
@@ -232,7 +232,7 @@ class HallOfFameServiceRaceTest : BaseKoinTest() {
     fixture()
     setup {
       hallOfFame.seedMessageToCount("test-guild", "general", 0, count = 3)
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
     }
     expectLogs {
       warn(SERVICE_LOGGER, count = 1, messageContains = "failed to send")
@@ -245,7 +245,7 @@ class HallOfFameServiceRaceTest : BaseKoinTest() {
       val message = message(channel(guild, "general"), 0, MessageOrder.OLDEST_FIRST)
 
       hallOfFame.recheckGuild(guild.id)
-      hallOfFame.approveBacklog(guild.id)
+      hallOfFame.approveBacklogViaCommand(guild.id, "hof")
 
       // first send cycle: Discord rejects the announcement, the message must stay in the queue
       service.sendOldestPending(guild.id)
@@ -268,7 +268,7 @@ class HallOfFameServiceRaceTest : BaseKoinTest() {
     fixture()
     setup {
       hallOfFame.seedMessageToCount("test-guild", "general", 0, count = 3)
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
     }
 
     scenario {
@@ -277,7 +277,7 @@ class HallOfFameServiceRaceTest : BaseKoinTest() {
       val message = message(channel(guild, "general"), 0, MessageOrder.OLDEST_FIRST)
 
       hallOfFame.recheckGuild(guild.id)
-      hallOfFame.approveBacklog(guild.id)
+      hallOfFame.approveBacklogViaCommand(guild.id, "hof")
       val gate = CompletableDeferred<Unit>().also { answers.gate = it }
 
       withContext(Dispatchers.Default) {

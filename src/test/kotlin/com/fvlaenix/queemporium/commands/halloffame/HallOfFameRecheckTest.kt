@@ -65,7 +65,7 @@ class HallOfFameRecheckTest : BaseKoinTest() {
     }
 
     setup {
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 10, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 10, adminUserId = "admin")
     }
 
     scenario {
@@ -103,7 +103,7 @@ class HallOfFameRecheckTest : BaseKoinTest() {
     }
 
     setup {
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 10, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 10, adminUserId = "admin")
     }
 
     scenario {
@@ -140,7 +140,7 @@ class HallOfFameRecheckTest : BaseKoinTest() {
     }
 
     setup {
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 10, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 10, adminUserId = "admin")
     }
 
     scenario {
@@ -177,7 +177,7 @@ class HallOfFameRecheckTest : BaseKoinTest() {
     }
 
     setup {
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 10, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 10, adminUserId = "admin")
     }
 
     scenario {
@@ -223,7 +223,7 @@ class HallOfFameRecheckTest : BaseKoinTest() {
     }
 
     setup {
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 10, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 10, adminUserId = "admin")
     }
 
     scenario {
@@ -298,7 +298,7 @@ class HallOfFameRecheckTest : BaseKoinTest() {
     }
 
     setup {
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 5, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 5, adminUserId = "admin")
       hallOfFame.seedMessageToCount("test-guild", "general", 0, count = 7)
       hallOfFame.seedMessageToCount("test-guild", "general", 1, count = 6)
       hallOfFame.seedMessageToCount("test-guild", "general", 2, count = 8)
@@ -345,7 +345,7 @@ class HallOfFameRecheckTest : BaseKoinTest() {
 
     setup {
       hallOfFame.seedMessageToCount("test-guild", "general", 0, count = 3)
-      hallOfFame.configureBlocking("test-guild", "hof", threshold = 3, adminUserId = "admin")
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
     }
 
     scenario {
