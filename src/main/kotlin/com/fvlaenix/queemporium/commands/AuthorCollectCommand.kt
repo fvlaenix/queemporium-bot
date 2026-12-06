@@ -4,6 +4,8 @@ import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.AuthorData
 import com.fvlaenix.queemporium.database.AuthorDataConnector
 import com.fvlaenix.queemporium.utils.Logging
+import com.fvlaenix.queemporium.utils.await
+import kotlinx.coroutines.CancellationException
 import net.dv8tion.jda.api.JDA
 import net.dv8tion.jda.api.events.session.ReadyEvent
 import org.jetbrains.annotations.TestOnly
@@ -15,13 +17,18 @@ class AuthorCollectCommand(
   private val authorDataConnector: AuthorDataConnector,
   coroutineProvider: BotCoroutineProvider
 ) : CoroutineListenerAdapter(coroutineProvider) {
-  private fun runCollect(jda: JDA) {
+  private suspend fun runCollect(jda: JDA) {
     LOG.info("Start author collect")
     jda.guilds.forEach { guild ->
       val guildId = guild.id
-      guild.loadMembers().onSuccess { members ->
+      try {
+        val members = guild.loadMembers().await()
         val authorsData = members.map { member -> AuthorData(member.id, guildId, member.user.name) }
         authorDataConnector.replaceAuthors(authorsData, guild.id)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        LOG.error("Failed to collect authors of guild $guildId", e)
       }
     }
   }
@@ -34,7 +41,7 @@ class AuthorCollectCommand(
   }
 
   @TestOnly
-  fun runTestCollect(jda: JDA) {
+  suspend fun runTestCollect(jda: JDA) {
     runCollect(jda)
   }
 }

@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.database
 
+import kotlinx.coroutines.CoroutineDispatcher
 import net.dv8tion.jda.api.entities.Message
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -35,16 +36,19 @@ object MessageDataTable : Table() {
   val epoch = long("epoch")
 }
 
-class MessageDataConnector(private val database: Database) {
+class MessageDataConnector(
+  database: Database,
+  dispatcher: CoroutineDispatcher
+) : ExposedConnector(database, dispatcher) {
   init {
     transaction(database) {
       SchemaUtils.create(MessageDataTable)
     }
   }
 
-  fun add(messageData: MessageData) = transaction(database) {
+  suspend fun add(messageData: MessageData) = tx {
     val message = MessageDataTable.select { MessageDataTable.messageId eq messageData.messageId }
-    if (message.count() > 0) return@transaction
+    if (message.count() > 0) return@tx
     MessageDataTable.insert {
       it[messageId] = messageData.messageId
       it[guildId] = messageData.guildId
@@ -56,15 +60,17 @@ class MessageDataConnector(private val database: Database) {
     }
   }
 
-  fun get(messageId: String): MessageData? = transaction(database) {
-    MessageDataTable.select { MessageDataTable.messageId eq messageId }.map { get(it) }.singleOrNull()
-  }
+  suspend fun get(messageId: String): MessageData? = tx { getInTransaction(messageId) }
 
-  fun delete(messageId: String) = transaction(database) {
+  suspend fun delete(messageId: String) = tx {
     MessageDataTable.deleteWhere { MessageDataTable.messageId eq messageId }
   }
 
   companion object {
+    /** Must be called inside a transaction. */
+    internal fun getInTransaction(messageId: String): MessageData? =
+      MessageDataTable.select { MessageDataTable.messageId eq messageId }.map { get(it) }.singleOrNull()
+
     fun get(resultRow: ResultRow): MessageData = MessageData(
       resultRow[MessageDataTable.messageId],
       resultRow[MessageDataTable.guildId],

@@ -68,7 +68,7 @@ class HallOfFameOldestCommand(
     LOG.info("Hall of Fame backlog approved for guild $guildId: maxAgeMillis=$maxAgeMillis, updated=$updated messages")
   }
 
-  private fun enqueueBacklogCandidates(guildId: String, threshold: Int) {
+  private suspend fun enqueueBacklogCandidates(guildId: String, threshold: Int) {
     val nowMillis = clock.millis()
     val messageIds = emojiDataConnector.getMessagesAboveThreshold(guildId, threshold)
     messageIds.forEach { messageId ->

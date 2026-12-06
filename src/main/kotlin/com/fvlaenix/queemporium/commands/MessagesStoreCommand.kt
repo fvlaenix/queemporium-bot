@@ -6,6 +6,7 @@ import com.fvlaenix.queemporium.database.toMessageData
 import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.service.MessageStoreService
 import com.fvlaenix.queemporium.utils.Logging
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import net.dv8tion.jda.api.entities.Message
@@ -21,7 +22,7 @@ class MessagesStoreCommand(
   private val eventStream: MessageEventStream
 ) : CoroutineListenerAdapter(coroutineProvider) {
 
-  private fun computeMessage(message: Message) {
+  private suspend fun computeMessage(message: Message) {
     messageDataConnector.add(message.toMessageData())
   }
 
@@ -78,20 +79,24 @@ class MessagesStoreCommand(
   }
 
   override suspend fun onMessageReceivedSuspend(event: MessageReceivedEvent) {
-    runCatching {
+    try {
       computeMessage(event.message)
       coroutineProvider.mainScope.launch(coroutineProvider.botPool) {
         eventStream.emitReceived(event)
       }
-    }.onFailure { e ->
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
       LOG.error("Persist failed for ${event.messageId}", e)
     }
   }
 
   override suspend fun onMessageDeleteSuspend(event: MessageDeleteEvent) {
-    runCatching {
+    try {
       messageDataConnector.delete(event.messageId)
-    }.onFailure { e ->
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
       LOG.error("Delete failed for ${event.messageId}", e)
     }
     coroutineProvider.mainScope.launch(coroutineProvider.botPool) {

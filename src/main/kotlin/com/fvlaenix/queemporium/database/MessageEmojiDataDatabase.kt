@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.database
 
+import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 
@@ -13,14 +14,17 @@ object MessageEmojiDataTable : Table() {
   val count = integer("count")
 }
 
-class MessageEmojiDataConnector(val database: Database) {
+class MessageEmojiDataConnector(
+  database: Database,
+  dispatcher: CoroutineDispatcher
+) : ExposedConnector(database, dispatcher) {
   init {
     transaction(database) {
       SchemaUtils.create(MessageEmojiDataTable)
     }
   }
 
-  fun insert(message: MessageEmojiData) = transaction(database) {
+  suspend fun insert(message: MessageEmojiData) = tx {
     if (MessageEmojiDataTable.select { MessageEmojiDataTable.messageId eq message.messageId }.count() > 0) {
       MessageEmojiDataTable.update({ MessageEmojiDataTable.messageId eq message.messageId }) {
         it[messageId] = message.messageId
@@ -34,12 +38,12 @@ class MessageEmojiDataConnector(val database: Database) {
     }
   }
 
-  fun get(messageId: String) = transaction(database) {
+  suspend fun get(messageId: String) = tx {
     MessageEmojiDataTable.select { MessageEmojiDataTable.messageId eq messageId }
       .singleOrNull()?.let { get(it) }
   }
 
-  fun delete(messageId: String) = transaction(database) {
+  suspend fun delete(messageId: String) = tx {
     MessageEmojiDataTable.deleteWhere { MessageEmojiDataTable.messageId eq messageId }
   }
 

@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.advent
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.koin.BaseKoinTest
 import kotlin.test.Test
@@ -32,7 +33,7 @@ class AdventDataConnectorTest : BaseKoinTest() {
     )
 
     assertFailsWith<IllegalArgumentException> {
-      connector.initializeAdvent(advents)
+      runBlocking { connector.initializeAdvent(advents) }
     }
   }
 }

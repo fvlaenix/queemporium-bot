@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.messagestore
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.database.MessageDataConnector
 import com.fvlaenix.queemporium.features.FeatureKeys
@@ -88,7 +89,7 @@ abstract class BaseMessagesStoreCommandTest : BaseKoinTest() {
    */
   protected fun cleanupDatabase(messageIds: List<String>) {
     messageIds.forEach { messageId ->
-      messageDataConnector.delete(messageId)
+      runBlocking { messageDataConnector.delete(messageId) }
     }
   }
 }

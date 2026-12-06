@@ -6,6 +6,8 @@ import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.utils.Logging
+import com.fvlaenix.queemporium.utils.await
+import kotlinx.coroutines.CancellationException
 import net.dv8tion.jda.api.events.message.react.MessageReactionAddEvent
 import net.dv8tion.jda.api.events.message.react.MessageReactionRemoveEvent
 import net.dv8tion.jda.api.events.session.ReadyEvent
@@ -57,18 +59,20 @@ class OnlineEmojiesStoreCommand(
     val emojiId = event.emoji.name
     val authorId = event.userId
 
-    runCatching {
+    try {
       emojiDataConnector.insert(EmojiData(messageId, emojiId, authorId))
 
-      val message = event.channel.retrieveMessageById(messageId).complete()
+      val message = event.channel.retrieveMessageById(messageId).await()
       val totalReactions = message.reactions.sumOf { it.count }
       messageEmojiDataConnector.insert(MessageEmojiData(messageId, totalReactions))
 
       LOG.info("Updated emoji count for message $messageId: $totalReactions reactions")
 
       hallOfFameService?.recheckMessage(messageId, guildId)
-    }.onFailure { exception ->
-      LOG.error("Failed to process reaction add event for message $messageId", exception)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      LOG.error("Failed to process reaction add event for message $messageId", e)
     }
   }
 
@@ -84,16 +88,18 @@ class OnlineEmojiesStoreCommand(
       return
     }
 
-    runCatching {
-      val message = event.channel.retrieveMessageById(messageId).complete()
+    try {
+      val message = event.channel.retrieveMessageById(messageId).await()
       val totalReactions = message.reactions.sumOf { it.count }
       messageEmojiDataConnector.insert(MessageEmojiData(messageId, totalReactions))
 
       LOG.info("Updated emoji count for message $messageId: $totalReactions reactions (removed)")
 
       hallOfFameService?.recheckMessage(messageId, guildId)
-    }.onFailure { exception ->
-      LOG.error("Failed to process reaction remove event for message $messageId", exception)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      LOG.error("Failed to process reaction remove event for message $messageId", e)
     }
   }
 }

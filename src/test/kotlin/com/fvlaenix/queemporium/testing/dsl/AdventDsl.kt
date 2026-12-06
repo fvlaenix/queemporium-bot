@@ -110,13 +110,13 @@ class AdventDsl(
       )
     }
 
-    adventDataConnector.initializeAdvent(adventDataList)
+    runBlocking { adventDataConnector.initializeAdvent(adventDataList) }
 
     ScenarioTraceCollector.logDslDbCheck(
       mapOf(
         "check" to "adventData.initialize",
         "inserted" to adventDataList.size,
-        "total" to adventDataConnector.getAdvents().size
+        "total" to runBlocking { adventDataConnector.getAdvents() }.size
       )
     )
 
@@ -298,7 +298,7 @@ class AdventDsl(
   }
 
   fun getRevealedCount(): Int {
-    val count = adventDataConnector.getAdvents().count { it.isRevealed }
+    val count = runBlocking { adventDataConnector.getAdvents() }.count { it.isRevealed }
     ScenarioTraceCollector.logDslDbCheck(
       mapOf(
         "check" to "adventData.revealedCount",
@@ -309,7 +309,7 @@ class AdventDsl(
   }
 
   fun getUnrevealedCount(): Int {
-    val count = adventDataConnector.getAdvents().count { !it.isRevealed }
+    val count = runBlocking { adventDataConnector.getAdvents() }.count { !it.isRevealed }
     ScenarioTraceCollector.logDslDbCheck(
       mapOf(
         "check" to "adventData.unrevealedCount",

@@ -5,6 +5,8 @@ import com.fvlaenix.queemporium.database.MessageDataConnector
 import com.fvlaenix.queemporium.database.MessageDependencyConnector
 import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.utils.Logging
+import com.fvlaenix.queemporium.utils.await
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -55,10 +57,11 @@ class DependentDeleterCommand(
         } else {
           jda.getPrivateChannelById(messageData.channelId) ?: return
         }
-        val message: Message = channel.retrieveMessageById(messageData.messageId).complete() ?: return
-        message.delete().queue {
-          messageDependencyConnector.removeMessage(dependencyMessage)
-        }
+        val message: Message = channel.retrieveMessageById(messageData.messageId).await() ?: return
+        message.delete().await()
+        messageDependencyConnector.removeMessage(dependencyMessage)
+      } catch (e: CancellationException) {
+        throw e
       } catch (e: Exception) {
         LOG.error("Failed to delete dependent message: $dependencyMessage", e)
       }

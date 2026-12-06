@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.duplicate
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.testing.dsl.ChannelResolver
 import com.fvlaenix.queemporium.verification.verify
 import org.junit.jupiter.api.Test
@@ -27,7 +28,7 @@ class SetDuplicateChannelCommandTest : BaseSetDuplicateChannelCommandTest() {
     env.awaitAll()
 
     // Verify channel was set as duplicate channel
-    val duplicateChannel = guildInfoConnector.getDuplicateInfoChannel(testGuild.id)
+    val duplicateChannel = runBlocking { guildInfoConnector.getDuplicateInfoChannel(testGuild.id) }
     assertNotNull(duplicateChannel, "Duplicate channel should be set")
     assertEquals(generalChannel.id, duplicateChannel, "General channel should be set as duplicate channel")
 
@@ -52,7 +53,7 @@ class SetDuplicateChannelCommandTest : BaseSetDuplicateChannelCommandTest() {
     env.awaitAll()
 
     // Verify channel was not set as duplicate channel
-    val duplicateChannel = guildInfoConnector.getDuplicateInfoChannel(testGuild.id)
+    val duplicateChannel = runBlocking { guildInfoConnector.getDuplicateInfoChannel(testGuild.id) }
     assertEquals(null, duplicateChannel, "Duplicate channel should not be set by non-admin")
 
     // Verify the response message indicates permission denied
@@ -97,7 +98,7 @@ class SetDuplicateChannelCommandTest : BaseSetDuplicateChannelCommandTest() {
     env.awaitAll()
 
     // Verify first channel was set
-    val firstDuplicateChannel = guildInfoConnector.getDuplicateInfoChannel(testGuild.id)
+    val firstDuplicateChannel = runBlocking { guildInfoConnector.getDuplicateInfoChannel(testGuild.id) }
     assertEquals(generalChannel.id, firstDuplicateChannel, "General channel should be set initially")
 
     // Now set the new channel as duplicate channel
@@ -111,7 +112,7 @@ class SetDuplicateChannelCommandTest : BaseSetDuplicateChannelCommandTest() {
     env.awaitAll()
 
     // Verify new channel was set
-    val newDuplicateChannel = guildInfoConnector.getDuplicateInfoChannel(testGuild.id)
+    val newDuplicateChannel = runBlocking { guildInfoConnector.getDuplicateInfoChannel(testGuild.id) }
     val actualNewChannel = ChannelResolver.resolve(testGuild, newChannelName)
     assertEquals(actualNewChannel.id, newDuplicateChannel, "New channel should be set as duplicate channel")
 

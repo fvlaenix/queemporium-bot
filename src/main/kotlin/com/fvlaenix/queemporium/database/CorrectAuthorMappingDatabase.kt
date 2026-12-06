@@ -1,5 +1,7 @@
 package com.fvlaenix.queemporium.database
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import com.fvlaenix.queemporium.author.AuthorMapper
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.SchemaUtils
@@ -21,14 +23,17 @@ object CorrectAuthorMappingTable : Table() {
   }
 }
 
-class CorrectAuthorMappingConnector(val database: Database) : AuthorMapper() {
+class CorrectAuthorMappingConnector(
+  val database: Database,
+  private val dispatcher: CoroutineDispatcher
+) : AuthorMapper() {
   init {
     transaction(database) {
       SchemaUtils.create(CorrectAuthorMappingTable)
     }
   }
 
-  override fun authorMapping(): Map<List<String>, List<String>> =
+  override suspend fun authorMapping(): Map<List<String>, List<String>> = withContext(dispatcher) {
     transaction(database) {
       CorrectAuthorMappingTable
         .selectAll()
@@ -37,4 +42,5 @@ class CorrectAuthorMappingConnector(val database: Database) : AuthorMapper() {
               it[CorrectAuthorMappingTable.to].split("/").map { it.trim() }
         }
     }
+  }
 }

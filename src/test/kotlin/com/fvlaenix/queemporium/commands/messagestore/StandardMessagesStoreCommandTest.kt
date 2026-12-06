@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.messagestore
 
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -30,7 +31,7 @@ class StandardMessagesStoreCommandTest : BaseMessagesStoreCommandTest() {
     env.awaitAll()
 
     // Verify the message was stored in the database
-    val storedMessage = messageDataConnector.get(message.id)
+    val storedMessage = runBlocking { messageDataConnector.get(message.id) }
 
     // Assert that the message exists and has correct data
     assertNotNull(storedMessage, "Message should be stored in database")
@@ -59,7 +60,7 @@ class StandardMessagesStoreCommandTest : BaseMessagesStoreCommandTest() {
     env.awaitAll()
 
     // Verify message was initially stored
-    val storedMessageBeforeDeletion = messageDataConnector.get(message.id)
+    val storedMessageBeforeDeletion = runBlocking { messageDataConnector.get(message.id) }
     assertNotNull(storedMessageBeforeDeletion, "Message should be stored in database initially")
 
     // Delete the message
@@ -69,7 +70,7 @@ class StandardMessagesStoreCommandTest : BaseMessagesStoreCommandTest() {
     env.awaitAll()
 
     // Verify the message was deleted from the database
-    val storedMessageAfterDeletion = messageDataConnector.get(message.id)
+    val storedMessageAfterDeletion = runBlocking { messageDataConnector.get(message.id) }
     assertEquals(null, storedMessageAfterDeletion, "Message should be deleted from database after deletion")
   }
 
@@ -95,7 +96,7 @@ class StandardMessagesStoreCommandTest : BaseMessagesStoreCommandTest() {
     env.awaitAll()
 
     // Verify the message was stored with correct data
-    val storedMessage = messageDataConnector.get(message.id)
+    val storedMessage = runBlocking { messageDataConnector.get(message.id) }
 
     assertNotNull(storedMessage, "Message with attachment should be stored")
     assertEquals(message.id, storedMessage.messageId, "Stored message ID should match")
@@ -127,7 +128,7 @@ class StandardMessagesStoreCommandTest : BaseMessagesStoreCommandTest() {
 
     // Verify all messages are stored correctly
     messages.forEach { message ->
-      val storedMessage = messageDataConnector.get(message.id)
+      val storedMessage = runBlocking { messageDataConnector.get(message.id) }
       assertNotNull(storedMessage, "Message should be stored: ${message.contentRaw}")
       assertEquals(message.contentRaw, storedMessage.text, "Stored message text should match")
     }

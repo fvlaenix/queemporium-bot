@@ -65,7 +65,7 @@ object MessageUtils {
         delay(10000)
       }
       val reloadedMessage =
-        if (withHistoryReload) message.channel.getHistoryAround(message.id, 1).complete().getMessageById(message.id)
+        if (withHistoryReload) message.channel.getHistoryAround(message.id, 1).await().getMessageById(message.id)
         else message
       if (reloadedMessage != null) {
         for (embed in reloadedMessage.embeds) {

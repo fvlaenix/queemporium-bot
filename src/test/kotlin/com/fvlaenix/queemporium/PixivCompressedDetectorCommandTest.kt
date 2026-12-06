@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.database.GuildInfoConnector
 import com.fvlaenix.queemporium.features.FeatureKeys
 import com.fvlaenix.queemporium.koin.BaseKoinTest
@@ -27,7 +28,7 @@ class PixivCompressedDetectorCommandTest : BaseKoinTest() {
       val testGuild = guild("Test Guild")
       val duplicateChannel = channel(testGuild, "duplicate-channel")
 
-      guildInfoConnector.setDuplicateInfo(testGuild.id, duplicateChannel.id)
+      runBlocking { guildInfoConnector.setDuplicateInfo(testGuild.id, duplicateChannel.id) }
     }
 
     scenario {

@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.database
 
+import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 
@@ -48,14 +49,17 @@ object HallOfFameMessagesTable : Table() {
   }
 }
 
-class HallOfFameConnector(private val database: Database) {
+class HallOfFameConnector(
+  database: Database,
+  dispatcher: CoroutineDispatcher
+) : ExposedConnector(database, dispatcher) {
   init {
     transaction(database) {
       SchemaUtils.create(HallOfFameInfoTable, HallOfFameMessagesTable)
     }
   }
 
-  fun setHallOfFameInfo(guildId: String, channelId: String, threshold: Int) = transaction(database) {
+  suspend fun setHallOfFameInfo(guildId: String, channelId: String, threshold: Int) = tx {
     val existing = HallOfFameInfoTable.select { HallOfFameInfoTable.guildId eq guildId }.count() > 0
     if (existing) {
       HallOfFameInfoTable.update({ HallOfFameInfoTable.guildId eq guildId }) {
@@ -71,7 +75,7 @@ class HallOfFameConnector(private val database: Database) {
     }
   }
 
-  fun getHallOfFameInfo(guildId: String): HallOfFameInfo? = transaction(database) {
+  suspend fun getHallOfFameInfo(guildId: String): HallOfFameInfo? = tx {
     HallOfFameInfoTable
       .select { HallOfFameInfoTable.guildId eq guildId }
       .map {
@@ -84,13 +88,13 @@ class HallOfFameConnector(private val database: Database) {
       .singleOrNull()
   }
 
-  fun addMessage(message: HallOfFameMessage): Boolean = transaction(database) {
+  suspend fun addMessage(message: HallOfFameMessage): Boolean = tx {
     val exists = HallOfFameMessagesTable
       .select { HallOfFameMessagesTable.messageId eq message.messageId }
       .limit(1)
       .any()
     if (exists) {
-      return@transaction false
+      return@tx false
     }
 
     HallOfFameMessagesTable.insert {
@@ -108,13 +112,13 @@ class HallOfFameConnector(private val database: Database) {
    * Atomically claims a message that is not in the table yet for posting (online threshold crossing).
    * Returns false if somebody else already owns the record (any state), so the caller must not post.
    */
-  fun tryClaimNewForPosting(message: HallOfFameMessage): Boolean = try {
-    transaction(database) {
+  suspend fun tryClaimNewForPosting(message: HallOfFameMessage): Boolean = try {
+    tx {
       val exists = HallOfFameMessagesTable
         .select { HallOfFameMessagesTable.messageId eq message.messageId }
         .limit(1)
         .any()
-      if (exists) return@transaction false
+      if (exists) return@tx false
 
       HallOfFameMessagesTable.insert {
         it[messageId] = message.messageId
@@ -135,7 +139,7 @@ class HallOfFameConnector(private val database: Database) {
    * Atomically moves an existing record [from] -> POSTING with a single conditional UPDATE.
    * Returns true only for the caller that actually performed the transition.
    */
-  fun tryClaimForPosting(messageId: String, from: HallOfFameState): Boolean = transaction(database) {
+  suspend fun tryClaimForPosting(messageId: String, from: HallOfFameState): Boolean = tx {
     HallOfFameMessagesTable.update({
       (HallOfFameMessagesTable.messageId eq messageId) and
           (HallOfFameMessagesTable.state eq from.name)
@@ -145,7 +149,7 @@ class HallOfFameConnector(private val database: Database) {
   }
 
   /** Rolls a failed POSTING claim back to [to] (a record claimed from scratch is deleted instead, see [releaseNewClaim]). */
-  fun releaseClaim(messageId: String, to: HallOfFameState): Int = transaction(database) {
+  suspend fun releaseClaim(messageId: String, to: HallOfFameState): Int = tx {
     HallOfFameMessagesTable.update({
       (HallOfFameMessagesTable.messageId eq messageId) and
           (HallOfFameMessagesTable.state eq HallOfFameState.POSTING.name)
@@ -155,7 +159,7 @@ class HallOfFameConnector(private val database: Database) {
   }
 
   /** Drops a record that was claimed from scratch by [tryClaimNewForPosting] after a failed send. */
-  fun releaseNewClaim(messageId: String): Int = transaction(database) {
+  suspend fun releaseNewClaim(messageId: String): Int = tx {
     HallOfFameMessagesTable.deleteWhere {
       (HallOfFameMessagesTable.messageId eq messageId) and
           (HallOfFameMessagesTable.state eq HallOfFameState.POSTING.name)
@@ -166,20 +170,20 @@ class HallOfFameConnector(private val database: Database) {
    * Crash recovery: claims left in POSTING by a previous process are returned to TO_SEND
    * (at-least-once, same as before for the background path).
    */
-  fun resetStalePosting(): Int = transaction(database) {
+  suspend fun resetStalePosting(): Int = tx {
     HallOfFameMessagesTable.update({ HallOfFameMessagesTable.state eq HallOfFameState.POSTING.name }) {
       it[state] = HallOfFameState.TO_SEND.name
     }
   }
 
-  fun markAsPosted(messageId: String, hofMessageId: String): Int = transaction(database) {
+  suspend fun markAsPosted(messageId: String, hofMessageId: String): Int = tx {
     HallOfFameMessagesTable.update({ HallOfFameMessagesTable.messageId eq messageId }) {
       it[state] = HallOfFameState.POSTED.name
       it[HallOfFameMessagesTable.hofMessageId] = hofMessageId
     }
   }
 
-  fun getOldestToSendMessage(guildId: String): HallOfFameMessage? = transaction(database) {
+  suspend fun getOldestToSendMessage(guildId: String): HallOfFameMessage? = tx {
     HallOfFameMessagesTable
       .select {
         (HallOfFameMessagesTable.guildId eq guildId) and
@@ -202,7 +206,7 @@ class HallOfFameConnector(private val database: Database) {
       .firstOrNull()
   }
 
-  fun getMessage(messageId: String): HallOfFameMessage? = transaction(database) {
+  suspend fun getMessage(messageId: String): HallOfFameMessage? = tx {
     HallOfFameMessagesTable
       .select { HallOfFameMessagesTable.messageId eq messageId }
       .map {
@@ -218,7 +222,7 @@ class HallOfFameConnector(private val database: Database) {
       .singleOrNull()
   }
 
-  fun getAll(): List<HallOfFameInfo> = transaction(database) {
+  suspend fun getAll(): List<HallOfFameInfo> = tx {
     HallOfFameInfoTable.selectAll().map { resultRow ->
       HallOfFameInfo(
         guildId = resultRow[HallOfFameInfoTable.guildId],
@@ -228,16 +232,13 @@ class HallOfFameConnector(private val database: Database) {
     }
   }
 
-  fun computeHistogram(guildId: String, threshold: Int, lookbackDays: Long): Map<Long, Int> = transaction(database) {
-    val emojiDataConnector = EmojiDataConnector(database)
-    val messageDataConnector = MessageDataConnector(database)
-
+  suspend fun computeHistogram(guildId: String, threshold: Int, lookbackDays: Long): Map<Long, Int> = tx {
     val nowEpoch = System.currentTimeMillis() / 1000
-    val messagesAboveThreshold = emojiDataConnector.getMessagesAboveThreshold(guildId, threshold)
+    val messagesAboveThreshold = EmojiDataConnector.messagesAboveThreshold(guildId, threshold)
     val cutoffEpoch = nowEpoch - (lookbackDays * 24 * 60 * 60)
 
     val messageEpochs = messagesAboveThreshold.mapNotNull { messageId ->
-      messageDataConnector.get(messageId)?.epoch
+      MessageDataConnector.getInTransaction(messageId)?.epoch
     }.filter { it >= cutoffEpoch }
 
     val bins = listOf(1L, 2L, 3L, 5L, 7L, 14L, 30L, 60L, 90L)
@@ -248,8 +249,8 @@ class HallOfFameConnector(private val database: Database) {
     }
   }
 
-  fun markMessagesAsToSend(guildId: String, maxAgeMillis: Long, currentTimeMillis: Long = System.currentTimeMillis()) =
-    transaction(database) {
+  suspend fun markMessagesAsToSend(guildId: String, maxAgeMillis: Long, currentTimeMillis: Long = System.currentTimeMillis()) =
+    tx {
       val cutoffEpochSeconds = ((currentTimeMillis - maxAgeMillis).coerceAtLeast(0L)) / 1000
       HallOfFameMessagesTable.update({
         (HallOfFameMessagesTable.guildId eq guildId) and
@@ -260,7 +261,7 @@ class HallOfFameConnector(private val database: Database) {
       }
     }
 
-  fun updateOrInsertMessage(message: HallOfFameMessage) = transaction(database) {
+  suspend fun updateOrInsertMessage(message: HallOfFameMessage) = tx {
     val existing = HallOfFameMessagesTable
       .select { HallOfFameMessagesTable.messageId eq message.messageId }
       .limit(1)
@@ -284,7 +285,7 @@ class HallOfFameConnector(private val database: Database) {
     }
   }
 
-  fun cancelBacklog(guildId: String) = transaction(database) {
+  suspend fun cancelBacklog(guildId: String) = tx {
     HallOfFameMessagesTable.update({
       (HallOfFameMessagesTable.guildId eq guildId) and
           (HallOfFameMessagesTable.state eq HallOfFameState.TO_SEND.name)

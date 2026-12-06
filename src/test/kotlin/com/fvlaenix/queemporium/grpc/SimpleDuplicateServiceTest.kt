@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.grpc
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.duplicate.protobuf.CheckImageResponseImagesInfoKt.checkImageResponseImageInfo
 import com.fvlaenix.duplicate.protobuf.GetCompressionSizeResponse
 import com.fvlaenix.duplicate.protobuf.addImageResponse
@@ -49,7 +50,7 @@ class SimpleDuplicateServiceTest : BaseGrpcTest() {
     val guildInfoConnector = getGuildInfoConnector()
     val testGuild = GuildResolver.resolve(env.jda, "Test Guild")
     val duplicateChannel = ChannelResolver.resolve(testGuild, "duplicate-channel")
-    guildInfoConnector.setDuplicateInfo(testGuild.id, duplicateChannel.id)
+    runBlocking { guildInfoConnector.setDuplicateInfo(testGuild.id, duplicateChannel.id) }
 
     // Create a user
     val user = env.createUser("Test User", false)
@@ -140,7 +141,7 @@ class SimpleDuplicateServiceTest : BaseGrpcTest() {
     val guildInfoConnector = getGuildInfoConnector()
     val testGuild = GuildResolver.resolve(env.jda, "Test Guild")
     val duplicateChannel = ChannelResolver.resolve(testGuild, "duplicate-channel")
-    guildInfoConnector.setDuplicateInfo(testGuild.id, duplicateChannel.id)
+    runBlocking { guildInfoConnector.setDuplicateInfo(testGuild.id, duplicateChannel.id) }
 
     // Simulate server unavailability
     simulateServerUnavailable()

@@ -9,6 +9,7 @@ import com.fvlaenix.queemporium.testing.time.VirtualClock
 import com.fvlaenix.queemporium.testing.time.VirtualTimeController
 import com.fvlaenix.queemporium.testing.trace.ScenarioTraceCollector
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 
 fun setupWithFixture(
   fixture: TestFixture,
@@ -46,7 +47,7 @@ fun setupBotKoinWithProvider(
   configBuilder.configBlock()
 
   val testConfigModule = module {
-    single<BotCoroutineProvider> { testProvider }
+    single<BotCoroutineProvider> { testProvider } onClose { it?.close() }
     single<com.fvlaenix.queemporium.configuration.ApplicationConfig> { configBuilder.applicationConfig }
     single<com.fvlaenix.queemporium.configuration.DatabaseConfiguration> { configBuilder.databaseConfig }
     single<com.fvlaenix.queemporium.configuration.BotConfiguration> { configBuilder.botConfiguration }
@@ -105,7 +106,7 @@ fun setupWithFixtureAndModules(
   configureBuilder(configBuilder)
 
   val testConfigModule = org.koin.dsl.module {
-    single<BotCoroutineProvider> { testProvider }
+    single<BotCoroutineProvider> { testProvider } onClose { it?.close() }
     single<com.fvlaenix.queemporium.configuration.ApplicationConfig> { configBuilder.applicationConfig }
     single<com.fvlaenix.queemporium.configuration.DatabaseConfiguration> { configBuilder.databaseConfig }
     single<com.fvlaenix.queemporium.configuration.BotConfiguration> { configBuilder.botConfiguration }

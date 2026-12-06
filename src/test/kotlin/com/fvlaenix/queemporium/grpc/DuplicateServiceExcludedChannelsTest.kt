@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.grpc
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.duplicate.protobuf.CheckImageResponseImagesInfoKt.checkImageResponseImageInfo
 import com.fvlaenix.duplicate.protobuf.GetCompressionSizeResponse
 import com.fvlaenix.duplicate.protobuf.addImageResponse
@@ -58,10 +59,10 @@ class DuplicateServiceExcludedChannelsTest : BaseGrpcTest() {
     val excludedChannel = ChannelResolver.resolve(testGuild, "excluded-channel")
 
     // Set duplicate channel
-    guildInfoConnector.setDuplicateInfo(testGuild.id, duplicateChannel.id)
+    runBlocking { guildInfoConnector.setDuplicateInfo(testGuild.id, duplicateChannel.id) }
 
     // Add excluded channel
-    guildInfoConnector.addExcludingChannel(testGuild.id, excludedChannel.id)
+    runBlocking { guildInfoConnector.addExcludingChannel(testGuild.id, excludedChannel.id) }
 
     // Create a user
     val user = env.createUser("Test User", false)

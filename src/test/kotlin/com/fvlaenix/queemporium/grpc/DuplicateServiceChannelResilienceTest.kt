@@ -237,7 +237,7 @@ class DuplicateServiceChannelResilienceTest : BaseGrpcTest() {
     val guildInfoConnector = getGuildInfoConnector()
     val testGuild = GuildResolver.resolve(env.jda, "Test Guild")
     val duplicateChannel = ChannelResolver.resolve(testGuild, "duplicate-channel")
-    guildInfoConnector.setDuplicateInfo(testGuild.id, duplicateChannel.id)
+    runBlocking { guildInfoConnector.setDuplicateInfo(testGuild.id, duplicateChannel.id) }
     val user = env.createUser("Test User", false)
 
     // TestJDA.shutdown() throws, so a bot that shuts itself down would fail right here

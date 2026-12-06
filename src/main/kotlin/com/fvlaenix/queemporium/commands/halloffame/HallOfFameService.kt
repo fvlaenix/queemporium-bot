@@ -4,6 +4,7 @@ import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.service.AnswerService
 import com.fvlaenix.queemporium.utils.Logging
+import com.fvlaenix.queemporium.utils.await
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Job
@@ -11,9 +12,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.dv8tion.jda.api.JDA
-import org.jetbrains.exposed.sql.Database
-import org.jetbrains.exposed.sql.insert
-import org.jetbrains.exposed.sql.transactions.transaction
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.hours
 
@@ -28,7 +26,6 @@ private val LOG = Logging.getLogger(HallOfFameService::class.java)
  * back, so concurrent reactions or a concurrent background cycle can never produce two announcements.
  */
 class HallOfFameService(
-  private val database: Database,
   private val hallOfFameConnector: HallOfFameConnector,
   private val messageDataConnector: MessageDataConnector,
   private val dependencyConnector: MessageDependencyConnector,
@@ -55,7 +52,7 @@ class HallOfFameService(
   private val staleClaimsRecovered = AtomicBoolean(false)
 
   /** Remembers [jda] and (re)starts the periodic send and retrieve jobs. */
-  fun start(jda: JDA) {
+  suspend fun start(jda: JDA) {
     this.jda = jda
     if (staleClaimsRecovered.compareAndSet(false, true)) {
       val reset = hallOfFameConnector.resetStalePosting()
@@ -87,7 +84,7 @@ class HallOfFameService(
   }
 
   /** Backfill: puts every message above the guild threshold into the Hall of Fame table (state NOT_SELECTED). */
-  fun enqueueMessagesAboveThreshold(hallOfFameInfo: HallOfFameInfo) {
+  suspend fun enqueueMessagesAboveThreshold(hallOfFameInfo: HallOfFameInfo) {
     LOG.info("Updating Hall of Fame messages for guild ${hallOfFameInfo.guildId}")
     val messages = emojiDataConnector.getMessagesAboveThreshold(
       guildId = hallOfFameInfo.guildId,
@@ -253,7 +250,7 @@ class HallOfFameService(
     val messageId: String,
     val guildId: String,
     val timestamp: Long,
-    val rollback: () -> Unit
+    val rollback: suspend () -> Unit
   )
 
   /**
@@ -268,12 +265,7 @@ class HallOfFameService(
       announced = true
       hallOfFameConnector.markAsPosted(messageId, sentIds.first())
       sentIds.forEach { dependentId ->
-        transaction(database) {
-          MessageDependencyTable.insert {
-            it[targetMessage] = messageId
-            it[dependentMessage] = dependentId
-          }
-        }
+        dependencyConnector.addDependency(MessageDependency(messageId, dependentId))
       }
     } catch (e: CancellationException) {
       throw e
@@ -313,7 +305,7 @@ class HallOfFameService(
       LOG.warn("Target channel ${hallOfFameInfo.channelId} not found, skipping message $messageId")
       return null
     }
-    val sourceMessage = sourceChannel.retrieveMessageById(messageId).complete() ?: run {
+    val sourceMessage = sourceChannel.retrieveMessageById(messageId).await() ?: run {
       LOG.warn("Source message $messageId not found, skipping")
       return null
     }
@@ -367,11 +359,13 @@ class HallOfFameService(
       val guild = currentJda.getGuildById(guildId) ?: return
       val targetChannel = guild.getTextChannelById(hallOfFameInfo.channelId) ?: return
 
-      val announcementMessage = targetChannel.retrieveMessageById(announcementMessageId).complete()
+      val announcementMessage = targetChannel.retrieveMessageById(announcementMessageId).await()
       val newText = "Message reached $newCount reactions! 🎉\nOriginal message: ${dataMessage.url}"
       announcementMessage.editMessage(newText).queue()
 
       LOG.info("Updated Hall of Fame announcement for message $messageId: $newCount reactions")
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: Exception) {
       LOG.error("Failed to update Hall of Fame announcement for $messageId", e)
     }

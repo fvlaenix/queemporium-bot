@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.dependent
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.database.MessageData
 import com.fvlaenix.queemporium.mock.createTestAttachment
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -41,13 +42,13 @@ class DependentDeleterEdgeCasesTest : BaseDependentDeleterCommandTest() {
       authorId = dependentMessage.author.id,
       epoch = dependentMessage.timeCreated.toEpochSecond()
     )
-    messageDataConnector.add(messageData)
+    runBlocking { messageDataConnector.add(messageData) }
 
     // Create dependency between messages
     createDependency(targetMessage.id, dependentMessage.id)
 
     // Verify dependency was created
-    val dependencies = messageDependencyConnector.getDependencies(targetMessage.id)
+    val dependencies = runBlocking { messageDependencyConnector.getDependencies(targetMessage.id) }
     assertEquals(1, dependencies.size, "Should have one dependency")
 
     // Delete target message
@@ -58,7 +59,7 @@ class DependentDeleterEdgeCasesTest : BaseDependentDeleterCommandTest() {
 
     // Verify dependency was removed after deletion
     assertTrue(
-      messageDependencyConnector.getDependencies(targetMessage.id).isEmpty(),
+      runBlocking { messageDependencyConnector.getDependencies(targetMessage.id) }.isEmpty(),
       "Dependency should be removed after deletion"
     )
   }
@@ -90,13 +91,13 @@ class DependentDeleterEdgeCasesTest : BaseDependentDeleterCommandTest() {
       authorId = dependentMessage.author.id,
       epoch = dependentMessage.timeCreated.toEpochSecond()
     )
-    messageDataConnector.add(messageData)
+    runBlocking { messageDataConnector.add(messageData) }
 
     // Create dependency between messages in different guilds
     createDependency(targetMessage.id, dependentMessage.id)
 
     // Verify dependency was created
-    val dependencies = messageDependencyConnector.getDependencies(targetMessage.id)
+    val dependencies = runBlocking { messageDependencyConnector.getDependencies(targetMessage.id) }
     assertEquals(1, dependencies.size, "Should have one dependency")
 
     // Delete target message
@@ -107,7 +108,7 @@ class DependentDeleterEdgeCasesTest : BaseDependentDeleterCommandTest() {
 
     // Verify dependency was removed after deletion
     assertTrue(
-      messageDependencyConnector.getDependencies(targetMessage.id).isEmpty(),
+      runBlocking { messageDependencyConnector.getDependencies(targetMessage.id) }.isEmpty(),
       "Dependency should be removed after deletion"
     )
   }
@@ -133,7 +134,7 @@ class DependentDeleterEdgeCasesTest : BaseDependentDeleterCommandTest() {
       authorId = targetMessage.author.id,
       epoch = targetMessage.timeCreated.toEpochSecond()
     )
-    messageDataConnector.add(targetMessageData)
+    runBlocking { messageDataConnector.add(targetMessageData) }
 
     // Create dependent message
     val dependentMessage = createAndStoreMessage(messageText = "Dependent message")
@@ -142,7 +143,7 @@ class DependentDeleterEdgeCasesTest : BaseDependentDeleterCommandTest() {
     createDependency(targetMessage.id, dependentMessage.id)
 
     // Verify dependency was created
-    val dependencies = messageDependencyConnector.getDependencies(targetMessage.id)
+    val dependencies = runBlocking { messageDependencyConnector.getDependencies(targetMessage.id) }
     assertEquals(1, dependencies.size, "Should have one dependency")
 
     // Delete the target message with attachment
@@ -153,7 +154,7 @@ class DependentDeleterEdgeCasesTest : BaseDependentDeleterCommandTest() {
 
     // Verify dependency was removed after deletion
     assertTrue(
-      messageDependencyConnector.getDependencies(targetMessage.id).isEmpty(),
+      runBlocking { messageDependencyConnector.getDependencies(targetMessage.id) }.isEmpty(),
       "Dependency should be removed after deletion"
     )
   }
@@ -169,8 +170,8 @@ class DependentDeleterEdgeCasesTest : BaseDependentDeleterCommandTest() {
     createDependency(messageB.id, messageA.id)
 
     // Verify dependencies exist
-    val dependenciesA = messageDependencyConnector.getDependencies(messageA.id)
-    val dependenciesB = messageDependencyConnector.getDependencies(messageB.id)
+    val dependenciesA = runBlocking { messageDependencyConnector.getDependencies(messageA.id) }
+    val dependenciesB = runBlocking { messageDependencyConnector.getDependencies(messageB.id) }
     assertEquals(1, dependenciesA.size, "Message A should have one dependency")
     assertEquals(1, dependenciesB.size, "Message B should have one dependency")
 
@@ -182,7 +183,7 @@ class DependentDeleterEdgeCasesTest : BaseDependentDeleterCommandTest() {
 
     // Verify dependency A -> B is removed
     assertTrue(
-      messageDependencyConnector.getDependencies(messageA.id).isEmpty(),
+      runBlocking { messageDependencyConnector.getDependencies(messageA.id) }.isEmpty(),
       "Dependency A -> B should be removed"
     )
   }
@@ -196,7 +197,7 @@ class DependentDeleterEdgeCasesTest : BaseDependentDeleterCommandTest() {
     val dependentMessage = createAndStoreMessage(messageText = "Dependent message")
 
     // Modify the message data to point to a non-existent channel
-    val messageData = messageDataConnector.get(dependentMessage.id)
+    val messageData = runBlocking { messageDataConnector.get(dependentMessage.id) }
     assertNotNull(messageData, "Message data should exist")
     messageData!!
 
@@ -210,8 +211,8 @@ class DependentDeleterEdgeCasesTest : BaseDependentDeleterCommandTest() {
       epoch = messageData.epoch
     )
 
-    messageDataConnector.delete(dependentMessage.id)
-    messageDataConnector.add(modifiedMessageData)
+    runBlocking { messageDataConnector.delete(dependentMessage.id) }
+    runBlocking { messageDataConnector.add(modifiedMessageData) }
 
     // Create dependency
     createDependency(targetMessage.id, dependentMessage.id)

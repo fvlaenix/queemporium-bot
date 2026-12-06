@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.database
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.koin.BaseKoinTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -21,8 +22,8 @@ class HallOfFameConnectorTest : BaseKoinTest() {
       thresholdCrossDetectedAt = System.currentTimeMillis()
     )
 
-    assertTrue(connector.addMessage(message))
-    assertFalse(connector.addMessage(message))
+    assertTrue(runBlocking { connector.addMessage(message) })
+    assertFalse(runBlocking { connector.addMessage(message) })
   }
 
   @Test
@@ -39,7 +40,7 @@ class HallOfFameConnectorTest : BaseKoinTest() {
     val recentTimestampSeconds = (nowMillis - 2L * oneDayMillis) / 1000L
     val oldTimestampSeconds = (nowMillis - 30L * oneDayMillis) / 1000L
 
-    connector.addMessage(
+    runBlocking { connector.addMessage(
       HallOfFameMessage(
         messageId = "recent",
         guildId = guildId,
@@ -48,8 +49,8 @@ class HallOfFameConnectorTest : BaseKoinTest() {
         hofMessageId = null,
         thresholdCrossDetectedAt = nowMillis
       )
-    )
-    connector.addMessage(
+    ) }
+    runBlocking { connector.addMessage(
       HallOfFameMessage(
         messageId = "old",
         guildId = guildId,
@@ -58,16 +59,16 @@ class HallOfFameConnectorTest : BaseKoinTest() {
         hofMessageId = null,
         thresholdCrossDetectedAt = nowMillis
       )
-    )
+    ) }
 
-    val updated = connector.markMessagesAsToSend(
+    val updated = runBlocking { connector.markMessagesAsToSend(
       guildId = guildId,
       maxAgeMillis = sevenDaysMillis,
       currentTimeMillis = nowMillis
-    )
+    ) }
 
     assertEquals(1, updated)
-    assertEquals(HallOfFameState.TO_SEND, connector.getMessage("recent")?.state)
-    assertEquals(HallOfFameState.NOT_SELECTED, connector.getMessage("old")?.state)
+    assertEquals(HallOfFameState.TO_SEND, runBlocking { connector.getMessage("recent") }?.state)
+    assertEquals(HallOfFameState.NOT_SELECTED, runBlocking { connector.getMessage("old") }?.state)
   }
 }

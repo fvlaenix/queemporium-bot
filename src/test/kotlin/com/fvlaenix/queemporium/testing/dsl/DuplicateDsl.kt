@@ -34,7 +34,7 @@ class DuplicateDsl(
         "channelId" to channelId
       )
     )
-    guildInfoConnector.setDuplicateInfo(guildId, channelId)
+    runBlocking { guildInfoConnector.setDuplicateInfo(guildId, channelId) }
     ScenarioTraceCollector.logDslDbCheck(
       mapOf(
         "check" to "guildInfo.duplicateChannel",
@@ -52,7 +52,7 @@ class DuplicateDsl(
         "channelId" to channelId
       )
     )
-    guildInfoConnector.addExcludingChannel(guildId, channelId)
+    runBlocking { guildInfoConnector.addExcludingChannel(guildId, channelId) }
   }
 
   fun sendMessage(

@@ -137,7 +137,7 @@ object FeatureRegistry {
       val debug = toggle.params["debug"]?.jsonPrimitive?.booleanOrNull ?: false
       listOf(
         module {
-          single { HallOfFameService(get(), get(), get(), get(), get(), get(), get(), get(), get(), debug) }
+          single { HallOfFameService(get(), get(), get(), get(), get(), get(), get(), get(), debug) }
         },
         listenerModule { HallOfFameCommand(get(), get(), debug) }
       )

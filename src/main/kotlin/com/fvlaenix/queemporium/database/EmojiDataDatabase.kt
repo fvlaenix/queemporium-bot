@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.database
 
+import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 
@@ -27,7 +28,10 @@ object EmojiDataTable : Table() {
   }
 }
 
-class EmojiDataConnector(val database: Database) {
+class EmojiDataConnector(
+  database: Database,
+  dispatcher: CoroutineDispatcher
+) : ExposedConnector(database, dispatcher) {
   init {
     transaction(database) {
       SchemaUtils.create(EmojiDataTable)
@@ -47,17 +51,17 @@ class EmojiDataConnector(val database: Database) {
     }
   }
 
-  fun insert(emojiData: EmojiData) = transaction(database) {
+  suspend fun insert(emojiData: EmojiData) = tx {
     insertUnderTransaction(emojiData)
   }
 
-  fun insert(emojiDatas: Collection<EmojiData>) = transaction(database) {
+  suspend fun insert(emojiDatas: Collection<EmojiData>) = tx {
     emojiDatas.forEach { emojiData ->
       insertUnderTransaction(emojiData)
     }
   }
 
-  fun delete(messageId: String) = transaction(database) {
+  suspend fun delete(messageId: String) = tx {
     EmojiDataTable.deleteWhere { EmojiDataTable.messageId eq messageId }
   }
 
@@ -82,13 +86,13 @@ class EmojiDataConnector(val database: Database) {
       }
     }
 
-  fun getTopMessages(
+  suspend fun getTopMessages(
     guildId: String,
     channelId: String?,
     startEpoch: Long,
     endEpoch: Long,
     count: Int
-  ): List<EmojiTopMessageData> = transaction(database) {
+  ): List<EmojiTopMessageData> = tx {
     val countEmojis = EmojiDataTable.messageId.count().alias("count_emojis")
 
     MessageDataTable
@@ -129,17 +133,21 @@ class EmojiDataConnector(val database: Database) {
       }
   }
 
-  fun getMessagesAboveThreshold(
+  suspend fun getMessagesAboveThreshold(
     guildId: String,
     threshold: Int,
-  ): List<String> = transaction(database) {
-    (EmojiDataTable.join(MessageDataTable, JoinType.INNER) {
-      EmojiDataTable.messageId eq MessageDataTable.messageId
-    })
-      .slice(EmojiDataTable.messageId, EmojiDataTable.messageId.count())
-      .select { MessageDataTable.guildId eq guildId }
-      .groupBy(EmojiDataTable.messageId)
-      .having { EmojiDataTable.messageId.count() greaterEq threshold }
-      .map { it[EmojiDataTable.messageId] }
+  ): List<String> = tx { messagesAboveThreshold(guildId, threshold) }
+
+  companion object {
+    /** Must be called inside a transaction. */
+    internal fun messagesAboveThreshold(guildId: String, threshold: Int): List<String> =
+      (EmojiDataTable.join(MessageDataTable, JoinType.INNER) {
+        EmojiDataTable.messageId eq MessageDataTable.messageId
+      })
+        .slice(EmojiDataTable.messageId, EmojiDataTable.messageId.count())
+        .select { MessageDataTable.guildId eq guildId }
+        .groupBy(EmojiDataTable.messageId)
+        .having { EmojiDataTable.messageId.count() greaterEq threshold }
+        .map { it[EmojiDataTable.messageId] }
   }
 }

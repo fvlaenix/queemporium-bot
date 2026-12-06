@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.messagestore
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.testing.dsl.GuildResolver
 import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
@@ -52,7 +53,7 @@ class HistoricalMessagesStoreCommandTest : BaseMessagesStoreCommandTest() {
 
     // Verify messages are not in the database before startup
     messages.forEach { message ->
-      val storedMessage = messageDataConnector.get(message.id)
+      val storedMessage = runBlocking { messageDataConnector.get(message.id) }
       assertNull(storedMessage, "Message should not be in database before startup")
     }
 
@@ -64,7 +65,7 @@ class HistoricalMessagesStoreCommandTest : BaseMessagesStoreCommandTest() {
 
     // Verify that historical messages were processed and stored
     messages.forEach { message ->
-      val storedMessage = messageDataConnector.get(message.id)
+      val storedMessage = runBlocking { messageDataConnector.get(message.id) }
       assertNotNull(storedMessage, "Historical message should be stored in database after startup")
       assertEquals(message.contentRaw, storedMessage.text, "Stored historical message text should match")
       assertEquals(
@@ -110,7 +111,7 @@ class HistoricalMessagesStoreCommandTest : BaseMessagesStoreCommandTest() {
 
     // Count how many messages were properly stored
     val storedCount = messages.count { message ->
-      val stored = messageDataConnector.get(message.id)
+      val stored = runBlocking { messageDataConnector.get(message.id) }
       stored != null && stored.epoch == message.timeCreated.toEpochSecond()
     }
 
@@ -160,8 +161,8 @@ class HistoricalMessagesStoreCommandTest : BaseMessagesStoreCommandTest() {
     env.awaitAll()
 
     // Verify both messages were processed
-    val firstStoredMessage = messageDataConnector.get(firstChannelMessage.id)
-    val secondStoredMessage = messageDataConnector.get(secondChannelMessage.id)
+    val firstStoredMessage = runBlocking { messageDataConnector.get(firstChannelMessage.id) }
+    val secondStoredMessage = runBlocking { messageDataConnector.get(secondChannelMessage.id) }
 
     assertNotNull(firstStoredMessage, "Message from first channel should be stored")
     assertNotNull(secondStoredMessage, "Message from second channel should be stored")

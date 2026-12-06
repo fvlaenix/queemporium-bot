@@ -29,6 +29,13 @@ class TestCoroutineProvider(
   @OptIn(DelicateCoroutinesApi::class)
   override val botPool = newFixedThreadPoolContext(2, "TestBotPool")
 
+  /**
+   * Database queries are real blocking JDBC and do not depend on the virtual clock, so a bounded slice of the IO threads
+   * is enough here (it owns nothing to close).
+   */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  override val dbPool: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(2)
+
   override val mainScope = CoroutineScope(Dispatchers.Default + CoroutineExceptionHandler { _, ex ->
     if (ex !is CancellationException || ex.message?.contains("after first iteration") == true) {
       println("Error in test coroutine: ${ex.message}")
@@ -96,6 +103,11 @@ class TestCoroutineProvider(
         delay.continuation.resume(Unit)
       }
     }
+  }
+
+  override fun close() {
+    mainScope.cancel()
+    botPool.close()
   }
 
   suspend fun awaitFirstIterations() {

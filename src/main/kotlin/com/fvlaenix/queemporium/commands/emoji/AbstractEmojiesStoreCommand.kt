@@ -6,6 +6,8 @@ import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.utils.CoroutineUtils.channelTransform
 import com.fvlaenix.queemporium.utils.Logging
+import com.fvlaenix.queemporium.utils.await
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.takeWhile
 import net.dv8tion.jda.api.entities.Message
@@ -36,13 +38,16 @@ abstract class AbstractEmojiesStoreCommand(
 
     coroutineScope {
       val reactions = channelTransform(message.reactions, reactionThreshold) { messageReaction ->
-        runCatching {
-          messageReaction.retrieveUsers().complete().map { author ->
+        try {
+          messageReaction.retrieveUsers().await().map { author ->
             Pair(author.id, messageReaction.emoji.name)
           }
-        }.onFailure { exception ->
-          LOG.error("Failed to get emoji", exception)
-        }.getOrNull()
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          LOG.error("Failed to get emoji", e)
+          null
+        }
       }
       channelTransform(reactions, reactionThreshold) { reactionList ->
         val emojiDatas = reactionList.map { reaction -> EmojiData(messageId, reaction.second, reaction.first) }

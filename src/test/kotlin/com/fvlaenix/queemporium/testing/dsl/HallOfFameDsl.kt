@@ -91,7 +91,7 @@ class HallOfFameDsl(
     val currentTime =
       setupContext.envWithTime.timeController?.getCurrentTime()?.toEpochMilli() ?: System.currentTimeMillis()
     val maxAgeMillis = maxAgeDays * 24 * 60 * 60 * 1000
-    hallOfFameConnector.markMessagesAsToSend(guildId, maxAgeMillis, currentTime)
+    runBlocking { hallOfFameConnector.markMessagesAsToSend(guildId, maxAgeMillis, currentTime) }
   }
 
   fun seedEmojiReactions(
@@ -145,17 +145,17 @@ class HallOfFameDsl(
 
     userIds.forEach { userId ->
       val user = setupContext.resolveUser(userId)
-      emojiDataConnector.insert(
+      runBlocking { emojiDataConnector.insert(
         EmojiData(
           messageId = message.id,
           emojiId = emoji,
           authorId = user.id
         )
-      )
+      ) }
     }
 
-    val newCount = (messageEmojiDataConnector.get(message.id)?.count ?: 0) + userIds.size
-    messageEmojiDataConnector.insert(MessageEmojiData(message.id, newCount))
+    val newCount = (runBlocking { messageEmojiDataConnector.get(message.id) }?.count ?: 0) + userIds.size
+    runBlocking { messageEmojiDataConnector.insert(MessageEmojiData(message.id, newCount)) }
 
     ScenarioTraceCollector.logDslDbCheck(
       mapOf(

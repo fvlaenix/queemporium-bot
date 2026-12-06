@@ -1,5 +1,7 @@
 package com.fvlaenix.queemporium.commands.advent
 
+import com.fvlaenix.queemporium.database.ExposedConnector
+import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 
@@ -21,15 +23,18 @@ object AdventDataTable : Table() {
   val isRevealed = bool("isRevealed")
 }
 
-class AdventDataConnector(val database: Database) {
+class AdventDataConnector(
+  database: Database,
+  dispatcher: CoroutineDispatcher
+) : ExposedConnector(database, dispatcher) {
   init {
     transaction(database) {
       SchemaUtils.create(AdventDataTable)
     }
   }
 
-  fun initializeAdvent(adventsData: List<AdventData>) = transaction(database) {
-    if (adventsData.isEmpty()) return@transaction
+  suspend fun initializeAdvent(adventsData: List<AdventData>) = tx {
+    if (adventsData.isEmpty()) return@tx
 
     require(adventsData.map { it.guildPostId }.distinct().size == 1) {
       "All advent entries must target the same guild"
@@ -47,11 +52,11 @@ class AdventDataConnector(val database: Database) {
     }
   }
 
-  fun getAdvents(): List<AdventData> = transaction(database) {
+  suspend fun getAdvents(): List<AdventData> = tx {
     AdventDataTable.selectAll().map { get(it) }
   }
 
-  fun markAsRevealed(guildId: String, messageId: String) = transaction(database) {
+  suspend fun markAsRevealed(guildId: String, messageId: String) = tx {
     AdventDataTable.update({
       (AdventDataTable.guildPostId eq guildId) and
           (AdventDataTable.messageId eq messageId)
@@ -60,7 +65,7 @@ class AdventDataConnector(val database: Database) {
     }
   }
 
-  fun updateEpoch(guildId: String, messageId: String, newEpoch: Long) = transaction(database) {
+  suspend fun updateEpoch(guildId: String, messageId: String, newEpoch: Long) = tx {
     AdventDataTable.update({
       (AdventDataTable.guildPostId eq guildId) and
           (AdventDataTable.messageId eq messageId)

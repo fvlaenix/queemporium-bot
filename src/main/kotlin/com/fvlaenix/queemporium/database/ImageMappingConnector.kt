@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.database
 
+import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.Table
@@ -11,14 +12,17 @@ object ImageMappingTable : Table() {
   val s3Path = varchar("s3Path", 1024)
 }
 
-class ImageMappingConnector(private val database: Database) {
+class ImageMappingConnector(
+  database: Database,
+  dispatcher: CoroutineDispatcher
+) : ExposedConnector(database, dispatcher) {
   init {
     transaction(database) {
       SchemaUtils.create(ImageMappingTable)
     }
   }
 
-  fun get(key: String): String? = transaction(database) {
+  suspend fun get(key: String): String? = tx {
     ImageMappingTable
       .select { ImageMappingTable.key eq key }
       .map { it[ImageMappingTable.s3Path] }

@@ -21,7 +21,7 @@ val botConfigModule = module {
 }
 
 val coreServiceModule = module {
-  single<BotCoroutineProvider> { ProductionCoroutineProvider() }
+  single<BotCoroutineProvider> { ProductionCoroutineProvider() } onClose { it?.close() }
   single<AnswerService> { AnswerServiceImpl() }
   single<java.time.Clock> { java.time.Clock.systemUTC() }
 }

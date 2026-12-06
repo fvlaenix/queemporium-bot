@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.testing.dsl
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.commands.advent.AdventDataConnector
 import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.database.*
@@ -537,7 +538,7 @@ private fun autoPopulateMessageData(
     guild.channels.filterIsInstance<TestTextChannel>().forEach { channel ->
       channel.messages.forEach { msg ->
         val epochSeconds = msg.timeCreated.toEpochSecond()
-        messageDataConnector.add(
+        runBlocking { messageDataConnector.add(
           MessageData(
             messageId = msg.id,
             guildId = guild.id,
@@ -547,7 +548,7 @@ private fun autoPopulateMessageData(
             authorId = msg.author.id,
             epoch = epochSeconds
           )
-        )
+        ) }
       }
     }
   }
@@ -575,7 +576,7 @@ private fun autoPopulateAuthorData(
 
     // Use replaceAuthors to populate the database
     if (authors.isNotEmpty()) {
-      authorDataConnector.replaceAuthors(authors.toList(), guild.id)
+      runBlocking { authorDataConnector.replaceAuthors(authors.toList(), guild.id) }
     }
   }
 }
@@ -605,6 +606,6 @@ private fun autoPopulateEmojiData(
   }
 
   if (emojiDataList.isNotEmpty()) {
-    emojiDataConnector.insert(emojiDataList)
+    runBlocking { emojiDataConnector.insert(emojiDataList) }
   }
 }

@@ -17,6 +17,7 @@ import org.koin.core.Koin
 import org.koin.core.context.GlobalContext.startKoin
 import org.koin.core.context.GlobalContext.stopKoin
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 
 @ExtendWith(ScenarioTestWatcher::class, LogLevelTestExtension::class)
 abstract class BaseKoinTest {
@@ -26,7 +27,7 @@ abstract class BaseKoinTest {
     configBuilder.configBlock()
 
     val testConfigModule = module {
-      single<BotCoroutineProvider> { TestCoroutineProvider() }
+      single<BotCoroutineProvider> { TestCoroutineProvider() } onClose { it?.close() }
       single<ApplicationConfig> { configBuilder.applicationConfig }
       single<DatabaseConfiguration> { configBuilder.databaseConfig }
       single<BotConfiguration> { configBuilder.botConfiguration }

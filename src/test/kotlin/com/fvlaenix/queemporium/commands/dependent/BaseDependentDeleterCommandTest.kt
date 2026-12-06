@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.dependent
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.database.MessageDataConnector
 import com.fvlaenix.queemporium.database.MessageDependency
@@ -115,12 +116,12 @@ abstract class BaseDependentDeleterCommandTest : BaseKoinTest() {
    * Helper method to create a dependency between messages
    */
   protected fun createDependency(targetMessageId: String, dependentMessageId: String) {
-    messageDependencyConnector.addDependency(
+    runBlocking { messageDependencyConnector.addDependency(
       MessageDependency(
         targetMessage = targetMessageId,
         dependentMessage = dependentMessageId
       )
-    )
+    ) }
   }
 
   protected fun deleteMessage(message: Message) {

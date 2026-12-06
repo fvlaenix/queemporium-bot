@@ -21,6 +21,8 @@ private val LOG = Logging.getLogger(OnlinePictureCompare::class.java)
 /** Minimum pause between checks of the duplicate images service while it is down. */
 private val RECOVERY_INTERVAL = 30.seconds
 
+private const val MAX_PARALLEL_COMPARISONS = 10
+
 class OnlinePictureCompare(
   guildInfoConnector: GuildInfoConnector,
   messageDataConnector: MessageDataConnector,
@@ -34,8 +36,12 @@ class OnlinePictureCompare(
   guildInfoConnector, messageDataConnector, messageDuplicateDataConnector, dependencyConnector,
   answerService, duplicateImageService, coroutineProvider
 ) {
-  @OptIn(DelicateCoroutinesApi::class)
-  private val comparingContext = newFixedThreadPoolContext(10, "Online Compare Image")
+  /**
+   * Image download and comparison is blocking IO, so it gets its own bounded slice of the shared IO threads (at most
+   * [MAX_PARALLEL_COMPARISONS] at a time) instead of a thread pool of its own that nobody would close.
+   */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private val comparingContext = Dispatchers.IO.limitedParallelism(MAX_PARALLEL_COMPARISONS)
   @Volatile
   private var compressSize: CompressSize? = null
   @Volatile

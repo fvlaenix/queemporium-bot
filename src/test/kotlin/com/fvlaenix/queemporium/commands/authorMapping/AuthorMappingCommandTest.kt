@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.authorMapping
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.mock.createTestAttachment
 import com.fvlaenix.queemporium.verification.verify
 import org.junit.jupiter.api.Test
@@ -130,7 +131,7 @@ class AuthorMappingCommandTest : BaseAuthorMappingCommandTest() {
     )
 
     // Remove duplicate channel configuration
-    guildInfoConnector.setDuplicateInfo(testGuild.id, null)
+    runBlocking { guildInfoConnector.setDuplicateInfo(testGuild.id, null) }
 
     // Send message with incorrect author name and attachment
     sendMessageWithAttachment(
@@ -232,7 +233,7 @@ class AuthorMappingCommandTest : BaseAuthorMappingCommandTest() {
     val anotherChannel = env.createTextChannel(testGuild, "another-channel")
 
     // Set another channel as duplicate channel
-    guildInfoConnector.setDuplicateInfo(testGuild.id, anotherChannel.id)
+    runBlocking { guildInfoConnector.setDuplicateInfo(testGuild.id, anotherChannel.id) }
 
     // Send message with incorrect author name and attachment
     sendMessageWithAttachment(

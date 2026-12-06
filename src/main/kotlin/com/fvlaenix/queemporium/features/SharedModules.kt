@@ -4,6 +4,7 @@ import com.fvlaenix.queemporium.commands.SearchConfiguration
 import com.fvlaenix.queemporium.commands.advent.AdventDataConnector
 import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.configuration.S3Configuration
+import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.di.duplicateImageServiceModule
 import com.fvlaenix.queemporium.service.S3FileService
@@ -39,17 +40,17 @@ object SharedModules {
     single<HikariDataSource> { get<DatabaseConfiguration>().createDataSource() } onClose { it?.close() }
     single<Database> { get<HikariDataSource>().toDatabase() }
 
-    single { AuthorDataConnector(get()) }
-    single { CorrectAuthorMappingConnector(get()) }
-    single { EmojiDataConnector(get()) }
-    single { GuildInfoConnector(get()) }
-    single { HallOfFameConnector(get()) }
-    single { ImageMappingConnector(get()) }
-    single { MessageDataConnector(get()) }
-    single { MessageDependencyConnector(get()) }
-    single { MessageDuplicateDataConnector(get()) }
-    single { MessageEmojiDataConnector(get()) }
-    single { AdventDataConnector(get()) }
+    single { AuthorDataConnector(get(), get<BotCoroutineProvider>().dbPool) }
+    single { CorrectAuthorMappingConnector(get(), get<BotCoroutineProvider>().dbPool) }
+    single { EmojiDataConnector(get(), get<BotCoroutineProvider>().dbPool) }
+    single { GuildInfoConnector(get(), get<BotCoroutineProvider>().dbPool) }
+    single { HallOfFameConnector(get(), get<BotCoroutineProvider>().dbPool) }
+    single { ImageMappingConnector(get(), get<BotCoroutineProvider>().dbPool) }
+    single { MessageDataConnector(get(), get<BotCoroutineProvider>().dbPool) }
+    single { MessageDependencyConnector(get(), get<BotCoroutineProvider>().dbPool) }
+    single { MessageDuplicateDataConnector(get(), get<BotCoroutineProvider>().dbPool) }
+    single { MessageEmojiDataConnector(get(), get<BotCoroutineProvider>().dbPool) }
+    single { AdventDataConnector(get(), get<BotCoroutineProvider>().dbPool) }
   }
 
   val duplicateImageModule = duplicateImageServiceModule

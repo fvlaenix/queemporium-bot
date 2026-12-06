@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.excludeChannel
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.commands.ExcludeChannelCommand
 import com.fvlaenix.queemporium.verification.verify
 import org.junit.jupiter.api.Test
@@ -22,7 +23,7 @@ class ExcludeChannelCommandTest : BaseExcludeChannelCommandTest() {
 
     // Verify channel was added to excluded list
     assertTrue(
-      guildInfoConnector.isChannelExcluded(testGuild.id, generalChannel.id),
+      runBlocking { guildInfoConnector.isChannelExcluded(testGuild.id, generalChannel.id) },
       "Channel should be added to excluded list"
     )
 
@@ -36,7 +37,7 @@ class ExcludeChannelCommandTest : BaseExcludeChannelCommandTest() {
   @Test
   fun `test remove channel from excluded list by admin`() {
     // First add the channel to excluded list
-    guildInfoConnector.addExcludingChannel(testGuild.id, generalChannel.id)
+    runBlocking { guildInfoConnector.addExcludingChannel(testGuild.id, generalChannel.id) }
 
     // Send command to remove channel from excluded list
     sendCommand(
@@ -49,7 +50,7 @@ class ExcludeChannelCommandTest : BaseExcludeChannelCommandTest() {
 
     // Verify channel was removed from excluded list
     assertFalse(
-      guildInfoConnector.isChannelExcluded(testGuild.id, generalChannel.id),
+      runBlocking { guildInfoConnector.isChannelExcluded(testGuild.id, generalChannel.id) },
       "Channel should be removed from excluded list"
     )
 
@@ -63,7 +64,7 @@ class ExcludeChannelCommandTest : BaseExcludeChannelCommandTest() {
   @Test
   fun `test add channel that is already excluded`() {
     // First add the channel to excluded list
-    guildInfoConnector.addExcludingChannel(testGuild.id, generalChannel.id)
+    runBlocking { guildInfoConnector.addExcludingChannel(testGuild.id, generalChannel.id) }
 
     // Send command to add channel that is already excluded
     sendCommand(
@@ -82,7 +83,7 @@ class ExcludeChannelCommandTest : BaseExcludeChannelCommandTest() {
   @Test
   fun `test remove channel that is not excluded`() {
     // Ensure channel is not in excluded list
-    guildInfoConnector.removeExcludingChannel(testGuild.id, generalChannel.id)
+    runBlocking { guildInfoConnector.removeExcludingChannel(testGuild.id, generalChannel.id) }
 
     // Send command to remove channel that is not excluded
     sendCommand(
@@ -109,7 +110,7 @@ class ExcludeChannelCommandTest : BaseExcludeChannelCommandTest() {
 
     // Verify channel was not added to excluded list
     assertFalse(
-      guildInfoConnector.isChannelExcluded(testGuild.id, generalChannel.id),
+      runBlocking { guildInfoConnector.isChannelExcluded(testGuild.id, generalChannel.id) },
       "Channel should not be added to excluded list by non-admin"
     )
 
@@ -123,7 +124,7 @@ class ExcludeChannelCommandTest : BaseExcludeChannelCommandTest() {
   @Test
   fun `test non-admin user cannot remove channel from excluded list`() {
     // First add the channel to excluded list
-    guildInfoConnector.addExcludingChannel(testGuild.id, generalChannel.id)
+    runBlocking { guildInfoConnector.addExcludingChannel(testGuild.id, generalChannel.id) }
 
     // Send command to remove channel from excluded list (should fail for non-admin user)
     sendCommand(
@@ -134,7 +135,7 @@ class ExcludeChannelCommandTest : BaseExcludeChannelCommandTest() {
 
     // Verify channel was not removed from excluded list
     assertTrue(
-      guildInfoConnector.isChannelExcluded(testGuild.id, generalChannel.id),
+      runBlocking { guildInfoConnector.isChannelExcluded(testGuild.id, generalChannel.id) },
       "Channel should not be removed from excluded list by non-admin"
     )
 

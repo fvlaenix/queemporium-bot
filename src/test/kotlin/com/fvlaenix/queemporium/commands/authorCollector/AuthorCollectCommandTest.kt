@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.authorCollector
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.database.AuthorData
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -12,14 +13,14 @@ class AuthorCollectCommandTest : BaseAuthorCollectCommandTest() {
 
   @Test
   fun `test command collects author data on startup`() {
-    val initialAuthors = authorDataConnector.getAuthorsByGuildId(testGuild.id)
+    val initialAuthors = runBlocking { authorDataConnector.getAuthorsByGuildId(testGuild.id) }
     assertEquals(0, initialAuthors.size, "Database should be empty before test")
 
     startEnvironment()
 
     env.awaitAll()
 
-    val authors = authorDataConnector.getAuthorsByGuildId(testGuild.id)
+    val authors = runBlocking { authorDataConnector.getAuthorsByGuildId(testGuild.id) }
 
     assertEquals(
       testUsers.size, authors.size,
@@ -27,7 +28,7 @@ class AuthorCollectCommandTest : BaseAuthorCollectCommandTest() {
     )
 
     testUsers.forEach { user ->
-      val authorExists = authorDataConnector.hasAuthor(testGuild.id, user.id)
+      val authorExists = runBlocking { authorDataConnector.hasAuthor(testGuild.id, user.id) }
       assertTrue(authorExists, "Author data for user ${user.name} should be stored")
 
       val author = authors.find { it.authorId == user.id }
@@ -47,10 +48,10 @@ class AuthorCollectCommandTest : BaseAuthorCollectCommandTest() {
     }
 
     // Manually add data through connector
-    authorDataConnector.replaceAuthors(initialAuthors, testGuild.id)
+    runBlocking { authorDataConnector.replaceAuthors(initialAuthors, testGuild.id) }
 
     // Verify initial data was stored
-    val storedInitial = authorDataConnector.getAuthorsByGuildId(testGuild.id)
+    val storedInitial = runBlocking { authorDataConnector.getAuthorsByGuildId(testGuild.id) }
     assertEquals(testUsers.size, storedInitial.size, "Initial data should be stored")
 
     // Act - run the command
@@ -58,7 +59,7 @@ class AuthorCollectCommandTest : BaseAuthorCollectCommandTest() {
     env.awaitAll()
 
     // Assert - verify data was updated
-    val updatedAuthors = authorDataConnector.getAuthorsByGuildId(testGuild.id)
+    val updatedAuthors = runBlocking { authorDataConnector.getAuthorsByGuildId(testGuild.id) }
 
     // Number of authors should remain the same
     assertEquals(
@@ -97,8 +98,8 @@ class AuthorCollectCommandTest : BaseAuthorCollectCommandTest() {
     env.awaitAll()
 
     // Assert - verify data for both guilds is stored correctly
-    val firstGuildAuthors = authorDataConnector.getAuthorsByGuildId(testGuild.id)
-    val secondGuildAuthors = authorDataConnector.getAuthorsByGuildId(secondGuild.id)
+    val firstGuildAuthors = runBlocking { authorDataConnector.getAuthorsByGuildId(testGuild.id) }
+    val secondGuildAuthors = runBlocking { authorDataConnector.getAuthorsByGuildId(secondGuild.id) }
 
     // Check first guild data
     assertEquals(
@@ -114,12 +115,12 @@ class AuthorCollectCommandTest : BaseAuthorCollectCommandTest() {
 
     // Verify data correctness for each guild
     testUsers.forEach { user ->
-      val authorExists = authorDataConnector.hasAuthor(testGuild.id, user.id)
+      val authorExists = runBlocking { authorDataConnector.hasAuthor(testGuild.id, user.id) }
       assertTrue(authorExists, "Author data for user ${user.name} should be stored in first guild")
     }
 
     secondGuildUsers.forEach { user ->
-      val authorExists = authorDataConnector.hasAuthor(secondGuild.id, user.id)
+      val authorExists = runBlocking { authorDataConnector.hasAuthor(secondGuild.id, user.id) }
       assertTrue(authorExists, "Author data for user ${user.name} should be stored in second guild")
     }
   }

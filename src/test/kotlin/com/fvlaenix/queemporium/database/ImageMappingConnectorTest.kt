@@ -1,5 +1,7 @@
 package com.fvlaenix.queemporium.database
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -25,7 +27,7 @@ class ImageMappingConnectorTest {
       user = "",
       password = ""
     )
-    connector = ImageMappingConnector(database)
+    connector = ImageMappingConnector(database, Dispatchers.IO)
   }
 
   @AfterEach
@@ -41,13 +43,13 @@ class ImageMappingConnectorTest {
       }
     }
 
-    val result = connector.get("test-key")
+    val result = runBlocking { connector.get("test-key") }
     assertEquals("path/to/file.png", result)
   }
 
   @Test
   fun `test get non-existing mapping`() {
-    val result = connector.get("non-existing-key")
+    val result = runBlocking { connector.get("non-existing-key") }
     assertNull(result)
   }
 
@@ -60,7 +62,7 @@ class ImageMappingConnectorTest {
       }
     }
 
-    val result = connector.get("special-key_123")
+    val result = runBlocking { connector.get("special-key_123") }
     assertEquals("images/special/file-name_123.jpg", result)
   }
 
@@ -81,9 +83,9 @@ class ImageMappingConnectorTest {
       }
     }
 
-    assertEquals("path1.png", connector.get("key1"))
-    assertEquals("path2.jpg", connector.get("key2"))
-    assertEquals("path3.gif", connector.get("key3"))
-    assertNull(connector.get("key4"))
+    assertEquals("path1.png", runBlocking { connector.get("key1") })
+    assertEquals("path2.jpg", runBlocking { connector.get("key2") })
+    assertEquals("path3.gif", runBlocking { connector.get("key3") })
+    assertNull(runBlocking { connector.get("key4") })
   }
 }

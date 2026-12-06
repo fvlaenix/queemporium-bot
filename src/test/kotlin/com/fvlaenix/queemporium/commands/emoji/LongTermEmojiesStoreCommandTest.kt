@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.emoji
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.configuration.commands.LongTermEmojiesStoreCommandConfig
 import com.fvlaenix.queemporium.database.MessageEmojiData
 import com.fvlaenix.queemporium.features.FeatureKeys
@@ -176,13 +177,13 @@ class LongTermEmojiesStoreCommandTest : BaseEmojiStoreCommandTest() {
         emptyList(), now.minusMinutes(30)
       ).complete(true)
     }
-    messageEmojiDataConnector.insert(MessageEmojiData(requireNotNull(newest).id, 0))
+    runBlocking { messageEmojiDataConnector.insert(MessageEmojiData(requireNotNull(newest).id, 0)) }
 
     startEnvironment()
 
-    assertEquals(0, messageEmojiDataConnector.get(requireNotNull(newest).id)?.count)
-    assertEquals(1, messageEmojiDataConnector.get(oldestRecent.id)?.count)
-    assertNull(messageEmojiDataConnector.get(oldMessage.id))
+    assertEquals(0, runBlocking { messageEmojiDataConnector.get(requireNotNull(newest).id) }?.count)
+    assertEquals(1, runBlocking { messageEmojiDataConnector.get(oldestRecent.id) }?.count)
+    assertNull(runBlocking { messageEmojiDataConnector.get(oldMessage.id) })
   }
 
   @Test

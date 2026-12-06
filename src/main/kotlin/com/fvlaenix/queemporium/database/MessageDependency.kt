@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.database
 
+import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 
@@ -17,26 +18,29 @@ object MessageDependencyTable : Table() {
   }
 }
 
-class MessageDependencyConnector(val database: Database) {
+class MessageDependencyConnector(
+  database: Database,
+  dispatcher: CoroutineDispatcher
+) : ExposedConnector(database, dispatcher) {
   init {
     transaction(database) {
       SchemaUtils.create(MessageDependencyTable)
     }
   }
 
-  fun addDependency(messageDependency: MessageDependency) = transaction(database) {
+  suspend fun addDependency(messageDependency: MessageDependency) = tx {
     MessageDependencyTable.insert {
       it[targetMessage] = messageDependency.targetMessage
       it[dependentMessage] = messageDependency.dependentMessage
     }
   }
 
-  fun getDependencies(targetMessage: String): List<String> = transaction(database) {
+  suspend fun getDependencies(targetMessage: String): List<String> = tx {
     MessageDependencyTable.select { MessageDependencyTable.targetMessage eq targetMessage }
       .map { it[MessageDependencyTable.dependentMessage] }
   }
 
-  fun removeMessage(messageId: String) = transaction(database) {
+  suspend fun removeMessage(messageId: String) = tx {
     MessageDependencyTable.deleteWhere {
       (MessageDependencyTable.targetMessage eq messageId) or
           (MessageDependencyTable.dependentMessage eq messageId)

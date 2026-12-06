@@ -7,8 +7,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ProductionCoroutineProviderTest {
@@ -37,5 +39,39 @@ class ProductionCoroutineProviderTest {
       provider.mainScope.cancel()
       provider.botPool.close()
     }
+  }
+
+  @Test
+  fun databaseQueriesDoNotRunOnBotPool() = runBlocking {
+    val provider = ProductionCoroutineProvider()
+    try {
+      val botThread = withContext(provider.botPool) { Thread.currentThread().name }
+      val dbThread = withContext(provider.dbPool) { Thread.currentThread().name }
+
+      assertTrue(botThread.startsWith("MainBotPool"), "bot pool thread was $botThread")
+      assertFalse(dbThread.startsWith("MainBotPool"), "database work ran on the bot pool: $dbThread")
+    } finally {
+      provider.close()
+    }
+  }
+
+  @Test
+  fun closeCancelsScopeAndShutsDownBotPool() {
+    val provider = ProductionCoroutineProvider()
+
+    provider.close()
+
+    assertTrue(provider.botPool.executor.let { (it as java.util.concurrent.ExecutorService).isShutdown })
+    assertFalse(provider.mainScope.coroutineContext.job.isActive)
+  }
+
+  @Test
+  fun testProviderReleasesItsPoolsOnClose() {
+    val provider = TestCoroutineProvider()
+
+    provider.close()
+
+    assertTrue((provider.botPool.executor as java.util.concurrent.ExecutorService).isShutdown)
+    assertFalse(provider.mainScope.coroutineContext.job.isActive)
   }
 }

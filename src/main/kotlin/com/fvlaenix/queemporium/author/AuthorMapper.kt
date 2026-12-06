@@ -3,9 +3,9 @@ package com.fvlaenix.queemporium.author
 import com.fvlaenix.queemporium.database.CorrectAuthorMappingData
 
 abstract class AuthorMapper {
-  abstract fun authorMapping(): Map<List<String>, List<String>>
+  abstract suspend fun authorMapping(): Map<List<String>, List<String>>
 
-  fun findMapping(text: String): CorrectAuthorMappingData? {
+  suspend fun findMapping(text: String): CorrectAuthorMappingData? {
     val authorMap = authorMapping()
 
     // Tokenize: replace punctuation with spaces, then split into words

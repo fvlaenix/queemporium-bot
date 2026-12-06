@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.database
 
+import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 
@@ -19,14 +20,17 @@ object AuthorDataTable : Table() {
   }
 }
 
-class AuthorDataConnector(val database: Database) {
+class AuthorDataConnector(
+  database: Database,
+  dispatcher: CoroutineDispatcher
+) : ExposedConnector(database, dispatcher) {
   init {
     transaction(database) {
       SchemaUtils.create(AuthorDataTable)
     }
   }
 
-  fun replaceAuthors(authors: List<AuthorData>, guildId: String) = transaction(database) {
+  suspend fun replaceAuthors(authors: List<AuthorData>, guildId: String) = tx {
     AuthorDataTable.deleteWhere { AuthorDataTable.guildId eq guildId }
 
     authors.forEach { author ->
@@ -38,7 +42,7 @@ class AuthorDataConnector(val database: Database) {
     }
   }
 
-  fun getAuthorsByGuildId(guildId: String): List<AuthorData> = transaction(database) {
+  suspend fun getAuthorsByGuildId(guildId: String): List<AuthorData> = tx {
     AuthorDataTable.select { AuthorDataTable.guildId eq guildId }
       .map { row ->
         AuthorData(
@@ -49,7 +53,7 @@ class AuthorDataConnector(val database: Database) {
       }
   }
 
-  fun hasAuthor(guildId: String, authorId: String): Boolean = transaction(database) {
+  suspend fun hasAuthor(guildId: String, authorId: String): Boolean = tx {
     AuthorDataTable.select {
       (AuthorDataTable.guildId eq guildId) and
           (AuthorDataTable.authorId eq authorId)

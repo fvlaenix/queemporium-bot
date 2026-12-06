@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.advent
 
+import kotlinx.coroutines.runBlocking
 import com.fvlaenix.queemporium.features.FeatureKeys
 import com.fvlaenix.queemporium.koin.BaseKoinTest
 import com.fvlaenix.queemporium.testing.dsl.testBot
@@ -64,7 +65,7 @@ class AdventReschedulingTest : BaseKoinTest() {
     }
 
     setup {
-      val originalEntries = adventDataConnector.getAdvents()
+      val originalEntries = runBlocking { adventDataConnector.getAdvents() }
         .filter { !it.isRevealed }
         .sortedBy { it.epoch }
 
@@ -260,7 +261,7 @@ class AdventReschedulingTest : BaseKoinTest() {
     }
 
     setup {
-      val originalFinalEpoch = adventDataConnector.getAdvents()
+      val originalFinalEpoch = runBlocking { adventDataConnector.getAdvents() }
         .filter { !it.isRevealed }
         .maxOf { it.epoch }
 

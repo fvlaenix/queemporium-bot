@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.dependent
 
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
@@ -24,13 +25,13 @@ class DependentDeleterCommandTest : BaseDependentDeleterCommandTest() {
     createDependency(targetMessage.id, dependentMessage.id)
 
     // Verify dependency was created
-    val dependencies = messageDependencyConnector.getDependencies(targetMessage.id)
+    val dependencies = runBlocking { messageDependencyConnector.getDependencies(targetMessage.id) }
     assertEquals(1, dependencies.size, "Should have one dependency")
     assertEquals(dependentMessage.id, dependencies[0], "Dependent message ID should match")
 
     // Verify both messages exist before deletion
-    assertNotNull(messageDataConnector.get(targetMessage.id), "Target message should exist in database")
-    assertNotNull(messageDataConnector.get(dependentMessage.id), "Dependent message should exist in database")
+    assertNotNull(runBlocking { messageDataConnector.get(targetMessage.id) }, "Target message should exist in database")
+    assertNotNull(runBlocking { messageDataConnector.get(dependentMessage.id) }, "Dependent message should exist in database")
 
     // Delete the target message
     deleteMessage(targetMessage)
@@ -40,7 +41,7 @@ class DependentDeleterCommandTest : BaseDependentDeleterCommandTest() {
 
     // Verify dependent message is also deleted from DB
     assertFalse(
-      messageDependencyConnector.getDependencies(targetMessage.id).contains(dependentMessage.id),
+      runBlocking { messageDependencyConnector.getDependencies(targetMessage.id) }.contains(dependentMessage.id),
       "Dependency should be removed after deletion"
     )
   }
@@ -51,7 +52,7 @@ class DependentDeleterCommandTest : BaseDependentDeleterCommandTest() {
     val message = createAndStoreMessage(messageText = "Message with no dependencies")
 
     // Verify no dependencies exist
-    val dependencies = messageDependencyConnector.getDependencies(message.id)
+    val dependencies = runBlocking { messageDependencyConnector.getDependencies(message.id) }
     assertTrue(dependencies.isEmpty(), "Should have no dependencies")
 
     // Delete the message
@@ -79,7 +80,7 @@ class DependentDeleterCommandTest : BaseDependentDeleterCommandTest() {
     createDependency(targetMessage.id, dependentMessage3.id)
 
     // Verify dependencies were created
-    val dependencies = messageDependencyConnector.getDependencies(targetMessage.id)
+    val dependencies = runBlocking { messageDependencyConnector.getDependencies(targetMessage.id) }
     assertEquals(3, dependencies.size, "Should have three dependencies")
 
     // Delete the target message
@@ -90,7 +91,7 @@ class DependentDeleterCommandTest : BaseDependentDeleterCommandTest() {
 
     // Verify all dependencies are removed
     assertTrue(
-      messageDependencyConnector.getDependencies(targetMessage.id).isEmpty(),
+      runBlocking { messageDependencyConnector.getDependencies(targetMessage.id) }.isEmpty(),
       "All dependencies should be removed after deletion"
     )
   }
@@ -105,7 +106,7 @@ class DependentDeleterCommandTest : BaseDependentDeleterCommandTest() {
     createDependency(targetMessage.id, nonExistentMessageId)
 
     // Verify dependency was created in database
-    val dependencies = messageDependencyConnector.getDependencies(targetMessage.id)
+    val dependencies = runBlocking { messageDependencyConnector.getDependencies(targetMessage.id) }
     assertEquals(1, dependencies.size, "Should have one dependency even if message doesn't exist")
 
     // Delete the target message
@@ -129,8 +130,8 @@ class DependentDeleterCommandTest : BaseDependentDeleterCommandTest() {
     createDependency(messageB.id, messageC.id)
 
     // Verify dependencies exist
-    assertEquals(1, messageDependencyConnector.getDependencies(messageA.id).size)
-    assertEquals(1, messageDependencyConnector.getDependencies(messageB.id).size)
+    assertEquals(1, runBlocking { messageDependencyConnector.getDependencies(messageA.id) }.size)
+    assertEquals(1, runBlocking { messageDependencyConnector.getDependencies(messageB.id) }.size)
 
     // Delete message A
     deleteMessage(messageA)
@@ -140,12 +141,12 @@ class DependentDeleterCommandTest : BaseDependentDeleterCommandTest() {
 
     // Verify B is deleted
     assertTrue(
-      messageDependencyConnector.getDependencies(messageA.id).isEmpty(),
+      runBlocking { messageDependencyConnector.getDependencies(messageA.id) }.isEmpty(),
       "Dependency A -> B should be removed"
     )
 
     assertTrue(
-      messageDependencyConnector.getDependencies(messageB.id).isEmpty(),
+      runBlocking { messageDependencyConnector.getDependencies(messageB.id) }.isEmpty(),
       "Dependency B -> C should be removed"
     )
   }

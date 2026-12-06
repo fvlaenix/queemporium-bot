@@ -6,6 +6,8 @@ import com.fvlaenix.queemporium.database.EmojiDataConnector
 import com.fvlaenix.queemporium.database.MessageDataConnector
 import com.fvlaenix.queemporium.service.AnswerService
 import com.fvlaenix.queemporium.utils.Logging
+import com.fvlaenix.queemporium.utils.await
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -71,7 +73,9 @@ class AdventCommand(
       }
 
     val originalMessage = try {
-      originalMessageChannel.retrieveMessageById(messageData.messageId).complete()
+      originalMessageChannel.retrieveMessageById(messageData.messageId).await()
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: Exception) {
       answerService.sendMessage(postChannel, MESSAGE_CANT_SEND).await()
       return
@@ -88,7 +92,7 @@ class AdventCommand(
     }
   }
 
-  private fun rescheduleRemaining(nowMillis: Long, remaining: List<AdventData>) {
+  private suspend fun rescheduleRemaining(nowMillis: Long, remaining: List<AdventData>) {
     if (remaining.isEmpty()) return
 
     val sorted = remaining.sortedBy { it.epoch }
@@ -431,7 +435,7 @@ class AdventCommand(
     }
   }
 
-  private fun getEventsFromCommand(
+  private suspend fun getEventsFromCommand(
     text: String,
     jda: JDA,
     postGuildId: String,

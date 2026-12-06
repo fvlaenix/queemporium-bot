@@ -187,8 +187,7 @@ class TestMessageReaction(
     override fun complete(shouldQueue: Boolean): @Unmodifiable List<User?>? =
       users.toList()
 
-    override fun submit(shouldQueue: Boolean): CompletableFuture<@Unmodifiable List<User?>?> {
-      TODO("Not yet implemented")
-    }
+    override fun submit(shouldQueue: Boolean): CompletableFuture<@Unmodifiable List<User?>?> =
+      CompletableFuture.completedFuture(users.toList())
   }
 }
