@@ -17,21 +17,24 @@ repositories {
     maven("https://s01.oss.sonatype.org/content/repositories/releases/")
 }
 
+// One version per library family, shared by main and test classpaths and by the protoc plugins.
+val coroutinesVersion = "1.10.2"
+val protobufVersion = "3.25.5"
+val grpcVersion = "1.68.3"
+val grpcKotlinVersion = "1.4.1"
+
 dependencies {
     // grpc
-    implementation("io.grpc:grpc-kotlin-stub:1.4.0")
-    implementation("com.google.protobuf:protobuf-java:3.16.3")
-    implementation("com.google.protobuf:protobuf-kotlin:3.24.4")
-    runtimeOnly("io.grpc:grpc-netty-shaded:1.59.0")
-    implementation("io.grpc:grpc-protobuf:1.59.0")
-    implementation("io.grpc:grpc-stub:1.59.0")
+    implementation("io.grpc:grpc-kotlin-stub:$grpcKotlinVersion")
+    implementation("com.google.protobuf:protobuf-java:$protobufVersion")
+    implementation("com.google.protobuf:protobuf-kotlin:$protobufVersion")
+    runtimeOnly("io.grpc:grpc-netty-shaded:$grpcVersion")
+    implementation("io.grpc:grpc-protobuf:$grpcVersion")
+    implementation("io.grpc:grpc-stub:$grpcVersion")
     compileOnly("org.apache.tomcat:annotations-api:6.0.53")
     protobuf(files("discord-bots-rpc/duplicate-image-request.proto", "discord-bots-rpc/is-alive.proto", "discord-bots-rpc/image.proto"))
 
-    testImplementation("io.grpc:grpc-testing:1.59.0")
-    testImplementation("io.grpc:grpc-protobuf:1.59.0")
-    testImplementation("io.grpc:grpc-stub:1.59.0")
-    testImplementation("io.grpc:grpc-kotlin-stub:1.3.0")
+    testImplementation("io.grpc:grpc-testing:$grpcVersion")
 
     // koin
     implementation("io.insert-koin:koin-core:4.0.1")
@@ -45,7 +48,7 @@ dependencies {
     implementation("com.zaxxer:HikariCP:5.1.0")
     
     // coroutines
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.4")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutinesVersion")
 
     // serialization
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.6.3")
@@ -62,7 +65,6 @@ dependencies {
     implementation("com.twelvemonkeys.imageio:imageio-jpeg:3.10.1")
     implementation("com.twelvemonkeys.imageio:imageio-jpeg-jep262-interop:3.10.1")
     implementation("com.twelvemonkeys.imageio:imageio-jpeg-jai-interop:3.10.1")
-    implementation("com.twelvemonkeys.imageio:imageio-pcx:3.10.1")
     implementation("com.twelvemonkeys.imageio:imageio-pcx:3.10.1")
     implementation("com.twelvemonkeys.imageio:imageio-pict:3.10.1")
     implementation("com.twelvemonkeys.imageio:imageio-pnm:3.10.1")
@@ -90,13 +92,13 @@ dependencies {
     // tests
     testImplementation(kotlin("test"))
     testImplementation(kotlin("test-junit5"))
-  testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+  testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutinesVersion")
     testImplementation("io.mockk:mockk:1.13.13")
 
     // logging
     implementation("ch.qos.logback:logback-classic:1.5.6")
   implementation("org.slf4j:jul-to-slf4j:2.0.13")
-  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-slf4j:1.6.4")
+  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-slf4j:$coroutinesVersion")
 }
 
 tasks.test {
@@ -162,14 +164,14 @@ createJarTaskByJavaExec("runServer")
 
 protobuf {
     protoc {
-        artifact = "com.google.protobuf:protoc:3.24.4"
+        artifact = "com.google.protobuf:protoc:$protobufVersion"
     }
     plugins {
         id("grpc") {
-            artifact = "io.grpc:protoc-gen-grpc-java:1.59.0"
+            artifact = "io.grpc:protoc-gen-grpc-java:$grpcVersion"
         }
         create("grpckt") {
-            artifact = "io.grpc:protoc-gen-grpc-kotlin:1.4.0:jdk8@jar"
+            artifact = "io.grpc:protoc-gen-grpc-kotlin:$grpcKotlinVersion:jdk8@jar"
         }
     }
     generateProtoTasks {
