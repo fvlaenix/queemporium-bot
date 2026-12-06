@@ -6,6 +6,7 @@ plugins {
     id("com.google.protobuf") version "0.9.4"
     kotlin("plugin.serialization") version "2.0.21"
     id("com.github.johnrengelman.shadow") version "8.1.1"
+    id("org.jlleitschuh.gradle.ktlint") version "12.1.2"
 }
 
 group = "com.fvlaenix"
@@ -120,6 +121,18 @@ tasks.register<Zip>("collectLogs") {
 
 kotlin {
     jvmToolchain(11)
+}
+
+// Lint (ktlint) runs as part of `check` in soft mode: violations that already exist in the code base are recorded in
+// config/ktlint/baseline.xml (they are not reported), new ones are printed but do not fail the build.
+// Pass -PktlintStrict to make new violations fail the build.
+ktlint {
+    version.set("1.3.1")
+    baseline.set(file("config/ktlint/baseline.xml"))
+    ignoreFailures.set(!project.hasProperty("ktlintStrict"))
+    filter {
+        exclude { it.file.path.contains("/build/") }
+    }
 }
 
 task<JavaExec>("runServer") {
