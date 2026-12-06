@@ -49,7 +49,8 @@ class SetHallOfFameCommand(
             "this-channel" -> message.channelId
             else -> {
                 val guild = message.guild
-                val channel = guild.getTextChannelById(channelSpec)
+                // JDA throws NumberFormatException on ids that are not snowflakes (e.g. a channel name)
+                val channel = if (channelSpec.toLongOrNull() == null) null else guild.getTextChannelById(channelSpec)
                 if (channel == null) {
                     answerService.sendReply(message, "Channel $channelSpec not found!")
                     return

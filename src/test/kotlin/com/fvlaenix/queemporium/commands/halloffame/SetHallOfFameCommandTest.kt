@@ -139,6 +139,15 @@ class SetHallOfFameCommandTest : BaseKoinTest() {
         "test-guild", "hof", arguments = "5 999999999999999999",
         expectError = "Channel 999999999999999999 not found!"
       )
+      // A name or a mention instead of an id used to crash the handler (NumberFormatException) and left no reply.
+      hallOfFame.configureViaCommand(
+        "test-guild", "hof", arguments = "5 no-such-channel",
+        expectError = "Channel no-such-channel not found!"
+      )
+      hallOfFame.configureViaCommand(
+        "test-guild", "hof", arguments = "5 #hof",
+        expectError = "Channel #hof not found!"
+      )
     }
   }
 
