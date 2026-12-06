@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.halloffame
 
+import com.fvlaenix.queemporium.database.HallOfFameConnector
 import com.fvlaenix.queemporium.features.FeatureKeys
 import com.fvlaenix.queemporium.koin.BaseKoinTest
 import com.fvlaenix.queemporium.testing.dsl.MessageOrder
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import java.time.Instant
 import java.util.concurrent.TimeUnit
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.hours
 
 class HallOfFameOldestCommandTest : BaseKoinTest() {
@@ -63,6 +65,68 @@ class HallOfFameOldestCommandTest : BaseKoinTest() {
       advanceTime(6.hours)
       awaitAll()
       hallOfFame.expectQueued(candidate, isSent = true)
+    }
+  }
+  @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `oldest command asks to configure Hall of Fame first`() = testBot {
+    withVirtualTime(Instant.parse("2026-01-10T10:00:00Z"))
+
+    before {
+      enableFeature(FeatureKeys.HALL_OF_FAME)
+      enableFeature(FeatureKeys.SET_HALL_OF_FAME)
+      enableFeature(FeatureKeys.HALL_OF_FAME_OLDEST)
+
+      user("admin")
+      guild("test-guild") {
+        member("admin", isAdmin = true)
+        channel("hof")
+      }
+    }
+
+    scenario {
+      hallOfFame.approveBacklogViaCommand("test-guild", "hof", "7d", expectError = "Hall of Fame is not configured")
+    }
+  }
+
+  @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `oldest command approves the backlog through the DSL and rejects a bad duration`() = testBot {
+    withVirtualTime(Instant.parse("2026-01-10T10:00:00Z"))
+
+    before {
+      enableFeature(FeatureKeys.HALL_OF_FAME)
+      enableFeature(FeatureKeys.SET_HALL_OF_FAME)
+      enableFeature(FeatureKeys.HALL_OF_FAME_OLDEST)
+
+      user("admin")
+      user("alice")
+      guild("test-guild") {
+        member("admin", isAdmin = true)
+        channel("general") {
+          message(author = "alice", text = "candidate message")
+        }
+        channel("hof")
+      }
+    }
+
+    setup {
+      hallOfFame.seedMessageToCount("test-guild", "general", messageIndex = 0, count = 3)
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3)
+    }
+
+    scenario {
+      val candidate = message(channel(guild("test-guild"), "general"), 0, MessageOrder.OLDEST_FIRST)
+
+      hallOfFame.approveBacklogViaCommand("test-guild", "hof", "soon", expectError = "Invalid duration format: soon")
+      // checked right away: scenario expectations run only after the whole block has been built
+      assertNull(koin.get<HallOfFameConnector>().getMessage(candidate.id), "a rejected command queues nothing")
+
+      hallOfFame.approveBacklogViaCommand("test-guild", "hof", "1w")
+    }
+
+    scenario {
+      hallOfFame.expectQueued(message("test-guild", "general", 0), isSent = false)
     }
   }
 }
