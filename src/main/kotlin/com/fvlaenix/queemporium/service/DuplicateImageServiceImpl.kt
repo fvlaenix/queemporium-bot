@@ -11,6 +11,7 @@ import com.fvlaenix.queemporium.database.AdditionalImageInfo
 import com.fvlaenix.queemporium.database.CompressSize
 import com.fvlaenix.queemporium.database.MessageProblem
 import com.fvlaenix.queemporium.exception.EXCEPTION_HANDLER
+import com.fvlaenix.queemporium.metrics.BotMetrics
 import com.fvlaenix.queemporium.service.DuplicateImageService.DuplicateImageData
 import com.fvlaenix.queemporium.utils.ChannelUtils
 import com.fvlaenix.queemporium.utils.ChannelUtils.STANDARD_IMAGE_CHANNEL_SIZE
@@ -100,13 +101,27 @@ class DuplicateImageServiceImpl(val duplicateImageServiceConfig: DuplicateImageS
   /**
    * Runs [block] on the shared stub. Every attempt gets its own deadline
    * ([DuplicateImageServiceConfig.requestTimeoutMs]), and `UNAVAILABLE` is retried with backoff.
+   * Every attempt is recorded in the gRPC metrics under [method], a fixed name of the call (never an id).
    */
   suspend fun <T> withStub(
     description: String,
     retryPolicy: ChannelUtils.RetryPolicy = callRetryPolicy,
+    method: String = "other",
     block: suspend (DuplicateImagesServiceGrpcKt.DuplicateImagesServiceCoroutineStub) -> T
   ): T = ChannelUtils.retryOnUnavailable(retryPolicy, description) {
-    block(stub().withDeadlineAfter(duplicateImageServiceConfig.requestTimeoutMs, TimeUnit.MILLISECONDS))
+    val start = System.nanoTime()
+    var status = "OK"
+    try {
+      block(stub().withDeadlineAfter(duplicateImageServiceConfig.requestTimeoutMs, TimeUnit.MILLISECONDS))
+    } catch (e: CancellationException) {
+      status = "CANCELLED"
+      throw e
+    } catch (e: Exception) {
+      status = BotMetrics.grpcStatusName(e)
+      throw e
+    } finally {
+      BotMetrics.duplicateImageCall(method, status, System.nanoTime() - start)
+    }
   }
 
   override fun close() {
@@ -140,7 +155,7 @@ class DuplicateImageServiceImpl(val duplicateImageServiceConfig: DuplicateImageS
     epoch: Long
   ): List<DuplicateImageData>? {
     val result = try {
-      withStub("addImageWithCheck $messageId-$numberInMessage") { service ->
+      withStub("addImageWithCheck $messageId-$numberInMessage", method = "add_image_with_check") { service ->
         service.addImageWithCheck(
           addImageRequest {
             this.group = guildId ?: "private-channel-${channelId}"
@@ -243,7 +258,7 @@ class DuplicateImageServiceImpl(val duplicateImageServiceConfig: DuplicateImageS
    */
   override suspend fun checkServerAliveness(event: ReadyEvent): CompressSize? {
     return try {
-      withStub("duplicateImages aliveness check", startupRetryPolicy) { service ->
+      withStub("duplicateImages aliveness check", startupRetryPolicy, method = "aliveness_check") { service ->
         service.isAlive(isAliveRequest { })
         service.getImageCompressionSize(getCompressionSizeRequest { }).let {
           CompressSize(it.x.takeIf { it > 0 }, it.y.takeIf { it > 0 })
@@ -263,7 +278,7 @@ class DuplicateImageServiceImpl(val duplicateImageServiceConfig: DuplicateImageS
 
   override suspend fun deleteImage(deleteData: List<DuplicateImageService.DeleteImageData>) {
     deleteData.forEach { (messageId, numberInMessage) ->
-      withStub("deleteImage $messageId-$numberInMessage") { service ->
+      withStub("deleteImage $messageId-$numberInMessage", method = "delete_image") { service ->
         service.deleteImage(deleteImageRequest {
           this.messageId = messageId
           this.numberInMessage = numberInMessage

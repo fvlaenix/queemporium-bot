@@ -59,6 +59,7 @@ class HallOfFameOldestCommand(
 
     enqueueBacklogCandidates(guildId, hofInfo.threshold)
     val updated = hallOfFameConnector.markMessagesAsToSend(guildId, maxAgeMillis, clock.millis())
+    hallOfFameConnector.publishStateMetrics()
 
     answerService.sendReply(
       message,

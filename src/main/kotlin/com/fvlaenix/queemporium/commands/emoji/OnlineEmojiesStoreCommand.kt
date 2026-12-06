@@ -3,6 +3,7 @@ package com.fvlaenix.queemporium.commands.emoji
 import com.fvlaenix.queemporium.commands.halloffame.HallOfFameService
 import com.fvlaenix.queemporium.configuration.commands.OnlineEmojiesStoreCommandConfig
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
+import com.fvlaenix.queemporium.metrics.BotMetrics
 import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.utils.Logging
@@ -78,6 +79,7 @@ class OnlineEmojiesStoreCommand(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
+      BotMetrics.handlerError("OnlineEmojiesStoreCommand", "reaction_add")
       LOG.error("Failed to process reaction add event for message $messageId", e)
     }
   }
@@ -108,6 +110,7 @@ class OnlineEmojiesStoreCommand(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
+      BotMetrics.handlerError("OnlineEmojiesStoreCommand", "reaction_remove")
       LOG.error("Failed to process reaction remove event for message $messageId", e)
     }
   }

@@ -26,6 +26,7 @@ val exposedVersion = "0.61.0"
 val h2Version = "2.3.232"
 val flywayVersion = "11.20.3"
 val testcontainersVersion = "1.21.4"
+val micrometerVersion = "1.14.5"
 
 dependencies {
     // grpc
@@ -54,6 +55,10 @@ dependencies {
     implementation("mysql:mysql-connector-java:8.0.30")
     implementation("com.zaxxer:HikariCP:5.1.0")
     
+    // metrics: Micrometer facade + Prometheus text format, served by the JDK HttpServer (see metrics package)
+    implementation("io.micrometer:micrometer-core:$micrometerVersion")
+    implementation("io.micrometer:micrometer-registry-prometheus:$micrometerVersion")
+
     // coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutinesVersion")
 

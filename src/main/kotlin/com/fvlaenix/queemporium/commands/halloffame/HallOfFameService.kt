@@ -2,6 +2,7 @@ package com.fvlaenix.queemporium.commands.halloffame
 
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
+import com.fvlaenix.queemporium.metrics.BotMetrics
 import com.fvlaenix.queemporium.service.AnswerService
 import com.fvlaenix.queemporium.utils.Logging
 import com.fvlaenix.queemporium.utils.await
@@ -54,6 +55,7 @@ class HallOfFameService(
   /** Remembers [jda] and (re)starts the periodic send and retrieve jobs. */
   suspend fun start(jda: JDA) {
     this.jda = jda
+    hallOfFameConnector.publishStateMetrics()
     if (staleClaimsRecovered.compareAndSet(false, true)) {
       val reset = hallOfFameConnector.resetStalePosting()
       if (reset > 0) LOG.info("Returned $reset interrupted Hall of Fame postings to the send queue")
@@ -114,6 +116,7 @@ class HallOfFameService(
         if (debug) LOG.debug("Hall of Fame entry $message already exists for guild ${hallOfFameInfo.guildId}, skipping enqueue")
       }
     }
+    hallOfFameConnector.publishStateMetrics()
   }
 
   suspend fun recheckGuild(guildId: String) {
@@ -261,21 +264,29 @@ class HallOfFameService(
     val messageId = claim.messageId
     var announced = false
     try {
-      val sentIds = send(claim, reactionCount) ?: return
+      val sentIds = send(claim, reactionCount)
+      if (sentIds == null) {
+        BotMetrics.hallOfFamePost(BotMetrics.HallOfFamePost.SKIPPED)
+        return
+      }
       announced = true
       hallOfFameConnector.markAsPosted(messageId, sentIds.first())
+      BotMetrics.hallOfFamePost(BotMetrics.HallOfFamePost.POSTED)
       sentIds.forEach { dependentId ->
         dependencyConnector.addDependency(MessageDependency(messageId, dependentId))
       }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
+      BotMetrics.handlerError("HallOfFameService", "post")
+      BotMetrics.hallOfFamePost(BotMetrics.HallOfFamePost.FAILED)
       LOG.error("Failed to post Hall of Fame message $messageId", e)
     } finally {
       if (!announced) {
         // announcement was not sent (skipped, failed or cancelled): give the record back
         withContext(NonCancellable) { claim.rollback() }
       }
+      hallOfFameConnector.publishStateMetrics()
     }
   }
 
@@ -327,12 +338,14 @@ class HallOfFameService(
         message = sourceMessage,
         destination = targetChannel,
         failedCallback = {
+          BotMetrics.handlerError("HallOfFameService", "forward")
           LOG.error("Failed to forward message: $it")
         }
       ).await()
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
+      BotMetrics.handlerError("HallOfFameService", "forward")
       LOG.error("Failed to forward message $messageId to the Hall of Fame channel", e)
       null
     }
@@ -367,6 +380,7 @@ class HallOfFameService(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
+      BotMetrics.handlerError("HallOfFameService", "update_announcement")
       LOG.error("Failed to update Hall of Fame announcement for $messageId", e)
     }
   }

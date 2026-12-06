@@ -2,6 +2,8 @@ package com.fvlaenix.queemporium.commands
 
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.exception.EXCEPTION_HANDLER
+import com.fvlaenix.queemporium.metrics.BotMetrics
+import com.fvlaenix.queemporium.metrics.BotMetrics.Event
 import com.fvlaenix.queemporium.utils.LogContextKeys
 import com.fvlaenix.queemporium.utils.Logging
 import com.fvlaenix.queemporium.utils.mdcCoroutineContext
@@ -23,6 +25,36 @@ open class CoroutineListenerAdapter(val coroutineProvider: BotCoroutineProvider)
   private fun getCoroutinePool(): ExecutorCoroutineDispatcher = coroutineProvider.botPool
   private fun getCoroutineScope(): CoroutineScope = coroutineProvider.mainScope
 
+  /** Metric label of this handler: the class name, so every feature has its own series. */
+  private val handlerName: String = javaClass.simpleName.ifEmpty { "anonymous" }
+
+  /** Names of the `on...Suspend` functions this handler overrides: events it ignores are not counted as processed. */
+  private val overriddenSuspendHandlers: Set<String> by lazy {
+    generateSequence<Class<*>>(javaClass) { it.superclass }
+      .takeWhile { it != CoroutineListenerAdapter::class.java }
+      .flatMap { it.declaredMethods.asSequence() }
+      .map { it.name }
+      .filter { it.endsWith("Suspend") }
+      .toSet()
+  }
+
+  /**
+   * Runs [block] (the handler of [event]) and records it: the event counter and duration for handlers that override
+   * [suspendName], and an error counter when it throws. The exception is rethrown for the caller's `Global Panic` log.
+   */
+  private suspend fun instrumented(event: Event, suspendName: String, block: suspend () -> Unit) {
+    if (suspendName !in overriddenSuspendHandlers) return block()
+    val start = System.nanoTime()
+    try {
+      block()
+    } catch (e: Exception) {
+      if (e !is CancellationException) BotMetrics.handlerError(handlerName, event.tag)
+      throw e
+    } finally {
+      BotMetrics.eventHandled(handlerName, event, System.nanoTime() - start)
+    }
+  }
+
   @TestOnly
   fun testCoroutineScope(): CoroutineScope = getCoroutineScope()
   protected fun messageInfo(message: Message): String =
@@ -40,7 +72,7 @@ open class CoroutineListenerAdapter(val coroutineProvider: BotCoroutineProvider)
   override fun onReady(event: ReadyEvent) {
     getCoroutineScope().launch(getCoroutinePool() + EXCEPTION_HANDLER + mdcCoroutineContext()) {
       try {
-        onReadySuspend(event)
+        instrumented(Event.READY, "onReadySuspend") { onReadySuspend(event) }
       } catch (e: Exception) {
         if (e !is CancellationException) {
           LOG.error("Global Panic: Can't finish ready event", e)
@@ -65,7 +97,7 @@ open class CoroutineListenerAdapter(val coroutineProvider: BotCoroutineProvider)
 
     getCoroutineScope().launch(getCoroutinePool() + EXCEPTION_HANDLER + mdcCoroutineContext(contextMap)) {
       try {
-        onMessageReceivedSuspend(event)
+        instrumented(Event.MESSAGE_RECEIVED, "onMessageReceivedSuspend") { onMessageReceivedSuspend(event) }
       } catch (e: Exception) {
         LOG.error("Global Panic: Received ${messageInfo(event.message)}", e)
       }
@@ -84,7 +116,7 @@ open class CoroutineListenerAdapter(val coroutineProvider: BotCoroutineProvider)
 
     getCoroutineScope().launch(getCoroutinePool() + EXCEPTION_HANDLER + mdcCoroutineContext(contextMap)) {
       try {
-        onMessageUpdateSuspend(event)
+        instrumented(Event.MESSAGE_UPDATE, "onMessageUpdateSuspend") { onMessageUpdateSuspend(event) }
       } catch (e: Exception) {
         LOG.error("Global Panic: Updated ${messageInfo(event.message)}", e)
       }
@@ -102,7 +134,7 @@ open class CoroutineListenerAdapter(val coroutineProvider: BotCoroutineProvider)
 
     getCoroutineScope().launch(getCoroutinePool() + EXCEPTION_HANDLER + mdcCoroutineContext(contextMap)) {
       try {
-        onMessageDeleteSuspend(event)
+        instrumented(Event.MESSAGE_DELETE, "onMessageDeleteSuspend") { onMessageDeleteSuspend(event) }
       } catch (e: Exception) {
         LOG.error("Global Panic: Deleted message with id ${event.messageId}", e)
       }
@@ -121,7 +153,7 @@ open class CoroutineListenerAdapter(val coroutineProvider: BotCoroutineProvider)
 
     getCoroutineScope().launch(getCoroutinePool() + EXCEPTION_HANDLER + mdcCoroutineContext(contextMap)) {
       try {
-        onMessageReactionAddSuspend(event)
+        instrumented(Event.REACTION_ADD, "onMessageReactionAddSuspend") { onMessageReactionAddSuspend(event) }
       } catch (e: Exception) {
         LOG.error("Global Panic: Reaction add event for message ${event.messageId}", e)
       }
@@ -140,7 +172,7 @@ open class CoroutineListenerAdapter(val coroutineProvider: BotCoroutineProvider)
 
     getCoroutineScope().launch(getCoroutinePool() + EXCEPTION_HANDLER + mdcCoroutineContext(contextMap)) {
       try {
-        onMessageReactionRemoveSuspend(event)
+        instrumented(Event.REACTION_REMOVE, "onMessageReactionRemoveSuspend") { onMessageReactionRemoveSuspend(event) }
       } catch (e: Exception) {
         LOG.error("Global Panic: Reaction remove event for message ${event.messageId}", e)
       }

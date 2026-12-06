@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.database
 
+import com.fvlaenix.queemporium.metrics.BotMetrics
 import com.fvlaenix.queemporium.utils.Logging
 import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.output.MigrateResult
@@ -39,11 +40,27 @@ object DatabaseMigrations {
       .load()
 
     val result = flyway.migrate()
+    recordMetrics(flyway, result)
     LOG.info(
       "Database schema is at version {}; migrations applied: {}",
       result.targetSchemaVersion ?: BASELINE_VERSION,
       result.migrationsExecuted
     )
     return result
+  }
+
+  private fun recordMetrics(flyway: Flyway, result: MigrateResult) {
+    try {
+      val info = flyway.info()
+      val version = info.current()?.version?.version?.substringBefore('.')?.toLongOrNull() ?: 0L
+      BotMetrics.flywayMigrated(
+        schemaVersion = version,
+        applied = info.applied().count { it.type.toString() != "BASELINE" },
+        pending = info.pending().size,
+        executedNow = result.migrationsExecuted
+      )
+    } catch (e: Exception) {
+      LOG.warn("Can't read the Flyway state for metrics", e)
+    }
   }
 }

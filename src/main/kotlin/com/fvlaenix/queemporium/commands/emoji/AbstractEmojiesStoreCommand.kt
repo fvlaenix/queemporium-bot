@@ -3,6 +3,7 @@ package com.fvlaenix.queemporium.commands.emoji
 import com.fvlaenix.queemporium.commands.CoroutineListenerAdapter
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
+import com.fvlaenix.queemporium.metrics.BotMetrics
 import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.utils.CoroutineUtils.channelTransform
 import com.fvlaenix.queemporium.utils.Logging
@@ -46,6 +47,7 @@ abstract class AbstractEmojiesStoreCommand(
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
+            BotMetrics.handlerError("AbstractEmojiesStoreCommand", "get_emoji")
             LOG.error("Failed to get emoji", e)
             null
           }

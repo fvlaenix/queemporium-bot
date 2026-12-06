@@ -3,6 +3,7 @@ package com.fvlaenix.queemporium.commands.duplicate
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.exception.EXCEPTION_HANDLER
+import com.fvlaenix.queemporium.metrics.BotMetrics
 import com.fvlaenix.queemporium.service.AnswerService
 import com.fvlaenix.queemporium.service.DuplicateImageService
 import com.fvlaenix.queemporium.service.MessageEventStream
@@ -67,6 +68,7 @@ class OnlinePictureCompare(
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
+            BotMetrics.handlerError("OnlinePictureCompare", "compare_picture")
             LOG.error("Failed to compare picture for message ${receivedEvent.messageId}", e)
           }
         }
@@ -81,6 +83,7 @@ class OnlinePictureCompare(
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
+            BotMetrics.handlerError("OnlinePictureCompare", "delete_picture")
             LOG.error("Failed to process picture deletion for message ${deleteEvent.messageId}", e)
           }
         }

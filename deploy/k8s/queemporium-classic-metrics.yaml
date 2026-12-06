@@ -1,0 +1,44 @@
+# Prometheus scraping of the bot (QUEEMPORIUM-34). NOT applied by CI or by this repository: the owner applies it to
+# the cluster through the infra hub procedure (one plan with diff, check and rollback).
+#
+# The bot serves /metrics on port 9090 (metrics.port in application.properties or QUEEMPORIUM_METRICS_PORT).
+# The Deployment `queemporium-classic` declares no container ports, so the Service points at the port number.
+# The pod label `app: queemporium-classic` is the selector the Deployment already uses.
+apiVersion: v1
+kind: Service
+metadata:
+  name: queemporium-classic-metrics
+  namespace: discord
+  labels:
+    app: queemporium-classic
+    app.kubernetes.io/component: metrics
+spec:
+  clusterIP: None
+  selector:
+    app: queemporium-classic
+  ports:
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+---
+# `release: prometheus` is the label the kube-prometheus-stack in namespace `monitoring` selects ServiceMonitors by.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: queemporium-classic
+  namespace: discord
+  labels:
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: queemporium-classic
+      app.kubernetes.io/component: metrics
+  namespaceSelector:
+    matchNames:
+      - discord
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s

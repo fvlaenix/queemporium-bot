@@ -1,6 +1,10 @@
 package com.fvlaenix.queemporium.database
 
+import com.fvlaenix.queemporium.metrics.BotMetrics
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 
@@ -289,6 +293,30 @@ class HallOfFameConnector(
           (HallOfFameMessagesTable.state eq HallOfFameState.TO_SEND.name)
     }) {
       it[state] = HallOfFameState.NOT_SELECTED.name
+    }
+  }
+
+  /** Number of records in every [HallOfFameState] (zero for states with no record). */
+  suspend fun countByState(): Map<HallOfFameState, Long> = tx {
+    val counts = HallOfFameMessagesTable
+      .select(HallOfFameMessagesTable.state, HallOfFameMessagesTable.messageId.count())
+      .groupBy(HallOfFameMessagesTable.state)
+      .associate { it[HallOfFameMessagesTable.state] to it[HallOfFameMessagesTable.messageId.count()] }
+    HallOfFameState.entries.associateWith { counts[it.name] ?: 0L }
+  }
+
+  /**
+   * Publishes [countByState] as the `queemporium_hall_of_fame_messages` gauges. Called after the places that change a
+   * state; a failure here is logged by nobody and never reaches the caller: metrics must not break the feature.
+   */
+  suspend fun publishStateMetrics() {
+    try {
+      val counts = withContext(NonCancellable) { countByState() }
+      BotMetrics.hallOfFameStates(counts.mapKeys { it.key.name })
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      // the gauges keep their previous values
     }
   }
 }

@@ -2,6 +2,8 @@ package com.fvlaenix.queemporium.configuration
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory
+import io.micrometer.core.instrument.Metrics
 
 data class DatabaseConfiguration(
   val url: String,
@@ -42,5 +44,7 @@ data class DatabaseConfiguration(
     username = user
     password = this@DatabaseConfiguration.password
     maximumPoolSize = this@DatabaseConfiguration.maximumPoolSize
+    // pool metrics (hikaricp_*) go to the global registry, which the metrics endpoint exposes
+    metricsTrackerFactory = MicrometerMetricsTrackerFactory(Metrics.globalRegistry)
   })
 }

@@ -62,6 +62,7 @@ class SetHallOfFameCommand(
         val guildId = message.guildId!!
 
         hallOfFameConnector.cancelBacklog(guildId)
+        hallOfFameConnector.publishStateMetrics()
 
         hallOfFameConnector.setHallOfFameInfo(
             guildId = guildId,

@@ -3,6 +3,7 @@ package com.fvlaenix.queemporium.commands
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.MessageDataConnector
 import com.fvlaenix.queemporium.database.MessageDependencyConnector
+import com.fvlaenix.queemporium.metrics.BotMetrics
 import com.fvlaenix.queemporium.service.MessageEventStream
 import com.fvlaenix.queemporium.utils.Logging
 import com.fvlaenix.queemporium.utils.await
@@ -63,6 +64,7 @@ class DependentDeleterCommand(
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
+        BotMetrics.handlerError("DependentDeleterCommand", "delete_dependent")
         LOG.error("Failed to delete dependent message: $dependencyMessage", e)
       }
     }

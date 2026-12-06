@@ -1,6 +1,7 @@
 package com.fvlaenix.queemporium.commands.halloffame
 
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
+import com.fvlaenix.queemporium.metrics.BotMetrics
 import com.fvlaenix.queemporium.utils.Logging
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Job
@@ -48,6 +49,7 @@ class HallOfFameUpdateDebouncer(
         }
         onUpdate(key.messageId, key.guildId, newCount)
       }.onFailure { error ->
+        BotMetrics.handlerError("HallOfFameUpdateDebouncer", "apply_update")
         LOG.error("Failed to apply Hall of Fame update for ${key.messageId} in guild ${key.guildId}", error)
       }
     }

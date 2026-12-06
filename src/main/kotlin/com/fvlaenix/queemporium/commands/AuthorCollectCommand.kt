@@ -3,6 +3,7 @@ package com.fvlaenix.queemporium.commands
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.AuthorData
 import com.fvlaenix.queemporium.database.AuthorDataConnector
+import com.fvlaenix.queemporium.metrics.BotMetrics
 import com.fvlaenix.queemporium.utils.Logging
 import com.fvlaenix.queemporium.utils.await
 import kotlinx.coroutines.CancellationException
@@ -28,6 +29,7 @@ class AuthorCollectCommand(
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
+        BotMetrics.handlerError("AuthorCollectCommand", "collect_authors")
         LOG.error("Failed to collect authors of guild $guildId", e)
       }
     }

@@ -5,7 +5,8 @@ data class ApplicationConfig(
   val botPropertiesPath: String?,
   val searchPropertiesPath: String?,
   val duplicateImagePropertiesPath: String?,
-  val s3PropertiesPath: String?
+  val s3PropertiesPath: String?,
+  val metrics: MetricsConfiguration = MetricsConfiguration()
 ) {
   companion object {
     /**
@@ -25,7 +26,8 @@ data class ApplicationConfig(
         duplicateImagePropertiesPath = source.string(
           "duplicate.image.properties.path", ConfigEnv.DUPLICATE_IMAGE_PROPERTIES_PATH
         ),
-        s3PropertiesPath = source.string("s3.properties.path", ConfigEnv.S3_PROPERTIES_PATH)
+        s3PropertiesPath = source.string("s3.properties.path", ConfigEnv.S3_PROPERTIES_PATH),
+        metrics = MetricsConfiguration.from(source)
       )
     }
   }

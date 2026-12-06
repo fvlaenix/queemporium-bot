@@ -98,6 +98,7 @@ still needed for `features`).
 | `QUEEMPORIUM_SEARCH_API_KEY` | `API_KEY` in `search.properties` |
 | `QUEEMPORIUM_DUPLICATE_IMAGE_HOSTNAME`, `QUEEMPORIUM_DUPLICATE_IMAGE_PORT` | `hostname`, `port` in `duplicate-image.properties` |
 | `QUEEMPORIUM_S3_ACCESS_KEY`, `QUEEMPORIUM_S3_SECRET_KEY`, `QUEEMPORIUM_S3_REGION`, `QUEEMPORIUM_S3_BUCKET_NAME` | `accessKey`, `secretKey`, `region`, `bucketName` in `s3.properties` |
+| `QUEEMPORIUM_METRICS_ENABLED`, `QUEEMPORIUM_METRICS_PORT`, `QUEEMPORIUM_METRICS_BIND_ADDRESS` | `metrics.enabled`, `metrics.port`, `metrics.bind` in `application.properties` (default: on, port 9090); see [docs/metrics.md](docs/metrics.md) |
 
 Secret values are never logged; the log only says which variable overrode which property.
 

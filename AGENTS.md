@@ -87,6 +87,8 @@ Do not preserve outdated docs behavior if code differs.
   `QUEEMPORIUM_BOT_TOKEN`, `QUEEMPORIUM_DB_{URL,DRIVER,USER,PASSWORD,MAX_POOL_SIZE}`, `QUEEMPORIUM_SEARCH_API_KEY`,
   `QUEEMPORIUM_DUPLICATE_IMAGE_{HOSTNAME,PORT}`, `QUEEMPORIUM_S3_{ACCESS_KEY,SECRET_KEY,REGION,BUCKET_NAME}`, and
   `QUEEMPORIUM_*_PROPERTIES_PATH` for the `*.properties.path` keys.
+- Metrics: `metrics.enabled` / `metrics.port` / `metrics.bind` in the master `application.properties`
+  (`QUEEMPORIUM_METRICS_{ENABLED,PORT,BIND_ADDRESS}`), read by `MetricsConfiguration`; default is on, port 9090.
 - Legacy vars (`BOT_PROPERTIES`, `DATABASE_PROPERTIES`, `SEARCH_PROPERTIES_PATH`) appear in old docs but are not read.
 - Never log config values (tokens, passwords); log only variable/property names.
 - New loaders: open files with `ConfigFiles.open(path, defaultResource, description)` and read values with
@@ -123,6 +125,17 @@ Do not preserve outdated docs behavior if code differs.
     - Uses configured path or `/s3.properties`.
   - Requires all properties: `accessKey`, `secretKey`, `region`, `bucketName`.
     - Throws if a required property is missing (from file or environment).
+
+## Metrics
+
+- `/metrics` (Prometheus) is served by `metrics/MetricsServer` (JDK `HttpServer`, Micrometer). `metricsModule` is a core
+  module in `LaunchBot`, not a feature; the server starts before the features load. Full list: `docs/metrics.md`.
+- Record application metrics through `BotMetrics` (global Micrometer registry): it is a no-op until a `MetricsServer`
+  exists, so no DI is needed in commands. Labels must come from small fixed sets, never ids.
+- `CoroutineListenerAdapter` counts events and handler errors for every handler automatically. A new `Failed to ...`
+  log of a handler should come with `BotMetrics.handlerError(handler, operation)`.
+- Tests read the counters from `MetricsServer(MetricsConfiguration(port = 0)).registry`; see `metrics/` and
+  `grpc/DuplicateImageMetricsTest`.
 
 ## Feature Toggle System
 

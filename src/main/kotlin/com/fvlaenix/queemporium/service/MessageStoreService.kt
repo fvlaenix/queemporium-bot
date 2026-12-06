@@ -1,6 +1,7 @@
 package com.fvlaenix.queemporium.service
 
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
+import com.fvlaenix.queemporium.metrics.BotMetrics
 import com.fvlaenix.queemporium.utils.Logging
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -137,6 +138,7 @@ class MessageStoreService(
         }
       }
 
+      BotMetrics.handlerError("MessageStoreService", "fetch_messages")
       LOG.error("Failed to fetch messages from ${channel.name} after multiple attempts")
       throw RuntimeException("Failed to fetch messages after multiple attempts")
     }
