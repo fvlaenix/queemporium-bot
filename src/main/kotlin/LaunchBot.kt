@@ -12,7 +12,7 @@ import org.slf4j.bridge.SLF4JBridgeHandler
 class LaunchBot
 
 fun main() {
-  // Bridge java.util.logging to SLF4J
+  // Route libraries that log through JUL (e.g. gRPC) into SLF4J/logback
   SLF4JBridgeHandler.removeHandlersForRootLogger()
   SLF4JBridgeHandler.install()
 

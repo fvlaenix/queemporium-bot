@@ -1,6 +1,9 @@
 package com.fvlaenix.queemporium.commands
 
 import com.fvlaenix.queemporium.configuration.ApplicationConfig
+import com.fvlaenix.queemporium.configuration.ConfigEnv
+import com.fvlaenix.queemporium.configuration.ConfigFiles
+import com.fvlaenix.queemporium.configuration.ConfigSource
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.service.AnswerService
 import com.fvlaenix.queemporium.service.SearchService
@@ -8,8 +11,6 @@ import com.fvlaenix.queemporium.utils.Logging
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent
 import java.io.InputStream
 import java.util.*
-import kotlin.io.path.Path
-import kotlin.io.path.inputStream
 
 private val LOG = Logging.getLogger(SearchCommand::class.java)
 
@@ -17,31 +18,19 @@ data class SearchConfiguration(
   val apiKey: String
 ) {
   companion object {
-    private fun getResourceStream(applicationConfig: ApplicationConfig): InputStream? {
-      val applicationConfigPropertyPath = applicationConfig.searchPropertiesPath
-      if (applicationConfigPropertyPath != null) {
-        LOG.info("Using search path from application config: $applicationConfigPropertyPath")
-        try {
-          return Path(applicationConfigPropertyPath).inputStream()
-        } catch (e: Exception) {
-          throw Exception("Can't open search config file", e)
-        }
+    /**
+     * Loads the search config from the `.properties` file (path from the application config, or the
+     * `/search.properties` resource). `API_KEY` can be overridden by [ConfigEnv.SEARCH_API_KEY]. Returns `null`
+     * when there is neither a file nor the environment variable.
+     */
+    fun load(applicationConfig: ApplicationConfig, env: Map<String, String> = System.getenv()): SearchConfiguration? {
+      val stream = ConfigFiles.open(applicationConfig.searchPropertiesPath, "/search.properties", "search")
+      if (stream == null && env[ConfigEnv.SEARCH_API_KEY].isNullOrBlank()) {
+        LOG.warn("No search config file found")
+        return null
       }
-      val defaultStream = SearchCommand::class.java.getResourceAsStream("/search.properties")
-      if (defaultStream != null) {
-        LOG.info("Using default search config file")
-        return defaultStream
-      }
-      LOG.warn("No search config file found")
-      return null
-    }
-
-    fun load(applicationConfig: ApplicationConfig): SearchConfiguration? {
-      val inputStream = getResourceStream(applicationConfig) ?: return null
-      val properties = Properties().apply { load(inputStream) }
-      return SearchConfiguration(
-        apiKey = properties.getSafeProperty("API_KEY")
-      )
+      val source = ConfigSource.fromStream(stream, env)
+      return SearchConfiguration(apiKey = source.requireString("API_KEY", ConfigEnv.SEARCH_API_KEY))
     }
 
     fun Properties.getSafeProperty(name: String): String =

@@ -4,6 +4,7 @@ import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.MessageDataConnector
 import com.fvlaenix.queemporium.database.MessageDependencyConnector
 import com.fvlaenix.queemporium.service.MessageEventStream
+import com.fvlaenix.queemporium.utils.Logging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -16,10 +17,8 @@ import net.dv8tion.jda.api.entities.Message
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel
 import net.dv8tion.jda.api.events.message.MessageDeleteEvent
 import net.dv8tion.jda.api.events.session.ReadyEvent
-import java.util.logging.Level
-import java.util.logging.Logger
 
-private val LOG: Logger = Logger.getLogger(DependentDeleterCommand::class.java.name)
+private val LOG = Logging.getLogger(DependentDeleterCommand::class.java)
 
 class DependentDeleterCommand(
   private val messageDependencyConnector: MessageDependencyConnector,
@@ -61,7 +60,7 @@ class DependentDeleterCommand(
           messageDependencyConnector.removeMessage(dependencyMessage)
         }
       } catch (e: Exception) {
-        LOG.log(Level.SEVERE, "Failed to delete dependent message: $dependencyMessage", e)
+        LOG.error("Failed to delete dependent message: $dependencyMessage", e)
       }
     }
   }

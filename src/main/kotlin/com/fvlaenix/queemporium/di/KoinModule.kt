@@ -11,9 +11,6 @@ import com.fvlaenix.queemporium.service.DuplicateImageService
 import com.fvlaenix.queemporium.service.DuplicateImageServiceImpl
 import org.koin.dsl.module
 import org.koin.dsl.onClose
-import java.util.logging.Logger
-
-private val LOG = Logger.getLogger("KoinModule")
 
 val applicationConfigModule = module {
   single { ApplicationConfig.load() }

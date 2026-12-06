@@ -32,14 +32,12 @@ import net.dv8tion.jda.api.events.session.ReadyEvent
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
-import java.util.logging.Level
-import java.util.logging.Logger
 import javax.imageio.ImageIO
 import kotlin.coroutines.coroutineContext
 import kotlin.io.path.Path
 import kotlin.io.path.extension
 
-private val LOG = Logger.getLogger(DuplicateImageServiceImpl::class.java.name)
+private val LOG = Logging.getLogger(DuplicateImageServiceImpl::class.java)
 private val AVAILABILITY_LOG = Logging.getLogger(DuplicateImageServiceImpl::class.java)
 
 /**
@@ -56,7 +54,7 @@ internal fun encodeImageForTransfer(image: BufferedImage, fileName: String): Byt
     val written = try {
       ImageIO.write(image, format, outputStream)
     } catch (e: Exception) {
-      LOG.log(Level.WARNING, "Failed to encode image $fileName as $format", e)
+      LOG.warn("Failed to encode image $fileName as $format", e)
       false
     }
     if (written && outputStream.size() > 0) return outputStream.toByteArray()
@@ -122,7 +120,7 @@ class DuplicateImageServiceImpl(val duplicateImageServiceConfig: DuplicateImageS
     channel.shutdown()
     try {
       if (!channel.awaitTermination(CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-        LOG.log(Level.WARNING, "Duplicate images channel did not close in $CLOSE_TIMEOUT_SECONDS s, forcing shutdown")
+        LOG.warn("Duplicate images channel did not close in $CLOSE_TIMEOUT_SECONDS s, forcing shutdown")
         channel.shutdownNow()
       }
     } catch (e: InterruptedException) {
@@ -158,14 +156,14 @@ class DuplicateImageServiceImpl(val duplicateImageServiceConfig: DuplicateImageS
         )
       }
     } catch (e: Exception) {
-      LOG.log(Level.SEVERE, "Can't send request to server with image: $messageId-$numberInMessage", e)
+      LOG.error("Can't send request to server with image: $messageId-$numberInMessage", e)
       return null
     }
     if (result.hasError()) {
       coroutineContext[CoroutineUtils.CURRENT_MESSAGE_EXCEPTION_CONTEXT_KEY]?.messageProblems?.add(
         MessageProblem.ImageProblem.InternalError(numberInMessage, result.error)
       )
-      LOG.log(Level.SEVERE, "Error in request to server with image: $messageId-$numberInMessage: ${result.error}")
+      LOG.error("Error in request to server with image: $messageId-$numberInMessage: ${result.error}")
       return null
     }
     val responseOK = result.responseOk
@@ -199,7 +197,7 @@ class DuplicateImageServiceImpl(val duplicateImageServiceConfig: DuplicateImageS
             epoch = epoch
           )
           if (result == null) {
-            LOG.log(Level.SEVERE, "Failed to find duplicate: ${picture.messageId}-${picture.numberInMessage}")
+            LOG.error("Failed to find duplicate: ${picture.messageId}-${picture.numberInMessage}")
             return@picture
           }
           if (result.isEmpty()) {
@@ -231,7 +229,7 @@ class DuplicateImageServiceImpl(val duplicateImageServiceConfig: DuplicateImageS
           try {
             callback(duplicate)
           } catch (e: Exception) {
-            LOG.log(Level.SEVERE, "Error in callback function: ${duplicate.first}", e)
+            LOG.error("Error in callback function: ${duplicate.first}", e)
           }
         }
       }

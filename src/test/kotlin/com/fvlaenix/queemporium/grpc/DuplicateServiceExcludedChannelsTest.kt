@@ -11,6 +11,7 @@ import com.fvlaenix.queemporium.features.FeatureKeys
 import com.fvlaenix.queemporium.mock.createTestAttachment
 import com.fvlaenix.queemporium.testing.dsl.ChannelResolver
 import com.fvlaenix.queemporium.testing.dsl.GuildResolver
+import com.fvlaenix.queemporium.testing.log.expectLogs
 import com.fvlaenix.queemporium.verification.verify
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -31,6 +32,11 @@ class DuplicateServiceExcludedChannelsTest : BaseGrpcTest() {
 
   @Test
   fun `test bot ignores excluded channels`() {
+    // The stubbed duplicate points to an original message that is not stored, so the report callback fails once
+    expectLogs {
+      error("com.fvlaenix.queemporium.service.DuplicateImageServiceImpl", count = 1, messageContains = "Error in callback function")
+    }
+
     // Configure the compression size response
     duplicateService.compressionSizeResponse = GetCompressionSizeResponse.newBuilder()
       .setX(800)

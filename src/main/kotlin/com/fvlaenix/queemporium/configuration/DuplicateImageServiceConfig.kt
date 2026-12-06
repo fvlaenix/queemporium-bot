@@ -1,15 +1,10 @@
 package com.fvlaenix.queemporium.configuration
 
-import java.io.InputStream
-import java.util.*
-import java.util.logging.Level
-import java.util.logging.Logger
-import kotlin.io.path.Path
-import kotlin.io.path.inputStream
+import com.fvlaenix.queemporium.utils.Logging
 
 data class DuplicateImageServiceConfig(
   val hostname: String,
-  val port: Int = 50055,
+  val port: Int = DEFAULT_PORT,
   /** Deadline for each individual gRPC call (one attempt). */
   val requestTimeoutMs: Long = DEFAULT_REQUEST_TIMEOUT_MS,
   /** Total attempts (first call + retries on UNAVAILABLE) for a regular call. */
@@ -20,58 +15,43 @@ data class DuplicateImageServiceConfig(
   val maxBackoffMs: Long = DEFAULT_MAX_BACKOFF_MS
 ) {
   companion object {
+    private val LOG = Logging.getLogger(DuplicateImageServiceConfig::class.java)
+
+    const val DEFAULT_PORT = 50055
     const val DEFAULT_REQUEST_TIMEOUT_MS = 60_000L
     const val DEFAULT_MAX_ATTEMPTS = 4
     const val DEFAULT_STARTUP_MAX_ATTEMPTS = 8
     const val DEFAULT_INITIAL_BACKOFF_MS = 500L
     const val DEFAULT_MAX_BACKOFF_MS = 10_000L
 
-    private val LOG = Logger.getLogger(DuplicateImageServiceConfig::class.java.name)
-
-    private fun getResourceStream(applicationConfig: ApplicationConfig): InputStream? {
-      val duplicateImagePropertiesPath = applicationConfig.duplicateImagePropertiesPath
-      if (duplicateImagePropertiesPath != null) {
-        LOG.log(
-          Level.INFO,
-          "Using duplicate image service hostname from application config: $duplicateImagePropertiesPath"
-        )
-        try {
-          return Path(duplicateImagePropertiesPath).inputStream()
-        } catch (e: Exception) {
-          throw Exception("Can't open database config file", e)
-        }
+    /**
+     * Loads the config from the `.properties` file (path from the application config, or the
+     * `/duplicate-image.properties` resource). `hostname` and `port` can be overridden by environment variables (see
+     * [ConfigEnv]). With neither a file nor `hostname` from the environment the service is expected on `localhost`.
+     */
+    fun load(
+      applicationConfig: ApplicationConfig,
+      env: Map<String, String> = System.getenv()
+    ): DuplicateImageServiceConfig {
+      val stream = ConfigFiles.open(
+        applicationConfig.duplicateImagePropertiesPath, "/duplicate-image.properties", "duplicate image service"
+      )
+      if (stream == null) {
+        LOG.warn("No duplicate image service config found")
       }
-
-      val defaultStream = DuplicateImageServiceConfig::class.java.getResourceAsStream("/duplicate-image.properties")
-      if (defaultStream != null) {
-        LOG.log(Level.INFO, "Using default duplicate image service config file")
-        return defaultStream
-      }
-
-      LOG.log(Level.WARNING, "No duplicate image service config found")
-      return null
-    }
-
-    fun load(applicationConfig: ApplicationConfig): DuplicateImageServiceConfig {
-      val inputStream =
-        getResourceStream(applicationConfig) ?: return DuplicateImageServiceConfig(hostname = "localhost")
-      val properties = Properties().apply { load(inputStream) }
+      val hasFile = stream != null
+      val source = ConfigSource.fromStream(stream, env)
+      val hostname = source.string("hostname", ConfigEnv.DUPLICATE_IMAGE_HOSTNAME)
+        ?: if (hasFile) throw IllegalArgumentException("Property hostname not found") else "localhost"
       return DuplicateImageServiceConfig(
-        hostname = properties.getProperty("hostname")
-          ?: throw IllegalArgumentException("Property hostname not found"),
-        requestTimeoutMs = properties.optionalLong("requestTimeoutMs", DEFAULT_REQUEST_TIMEOUT_MS),
-        maxAttempts = properties.optionalInt("maxAttempts", DEFAULT_MAX_ATTEMPTS),
-        startupMaxAttempts = properties.optionalInt("startupMaxAttempts", DEFAULT_STARTUP_MAX_ATTEMPTS),
-        initialBackoffMs = properties.optionalLong("initialBackoffMs", DEFAULT_INITIAL_BACKOFF_MS),
-        maxBackoffMs = properties.optionalLong("maxBackoffMs", DEFAULT_MAX_BACKOFF_MS)
+        hostname = hostname,
+        port = source.int("port", ConfigEnv.DUPLICATE_IMAGE_PORT) ?: DEFAULT_PORT,
+        requestTimeoutMs = source.long("requestTimeoutMs") ?: DEFAULT_REQUEST_TIMEOUT_MS,
+        maxAttempts = source.int("maxAttempts") ?: DEFAULT_MAX_ATTEMPTS,
+        startupMaxAttempts = source.int("startupMaxAttempts") ?: DEFAULT_STARTUP_MAX_ATTEMPTS,
+        initialBackoffMs = source.long("initialBackoffMs") ?: DEFAULT_INITIAL_BACKOFF_MS,
+        maxBackoffMs = source.long("maxBackoffMs") ?: DEFAULT_MAX_BACKOFF_MS
       )
     }
-
-    private fun Properties.optionalLong(name: String, default: Long): Long {
-      val raw = getProperty(name)?.trim()?.takeIf { it.isNotEmpty() } ?: return default
-      return raw.toLongOrNull() ?: throw IllegalArgumentException("Property $name must be a number, got '$raw'")
-    }
-
-    private fun Properties.optionalInt(name: String, default: Int): Int = optionalLong(name, default.toLong()).toInt()
   }
 }

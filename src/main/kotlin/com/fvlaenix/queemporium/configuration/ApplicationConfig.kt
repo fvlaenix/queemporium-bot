@@ -1,13 +1,5 @@
 package com.fvlaenix.queemporium.configuration
 
-import com.fvlaenix.queemporium.utils.Logging
-import java.io.InputStream
-import java.util.*
-import kotlin.io.path.Path
-import kotlin.io.path.inputStream
-
-private val LOG = Logging.getLogger(ApplicationConfig::class.java)
-
 data class ApplicationConfig(
   val databasePropertiesPath: String?,
   val botPropertiesPath: String?,
@@ -16,36 +8,24 @@ data class ApplicationConfig(
   val s3PropertiesPath: String?
 ) {
   companion object {
-    private const val CONFIG_PATH_ENV = "APP_CONFIG_PATH"
-
-    private fun getResourceStream(): InputStream {
-      val configPath = System.getenv(CONFIG_PATH_ENV)
-      if (configPath != null) {
-        LOG.info("Using config path from env: $configPath")
-        try {
-          return Path(configPath).inputStream()
-        } catch (e: Exception) {
-          throw Exception("Can't open master config file", e)
-        }
-      }
-      val standardResourceStream = ApplicationConfig::class.java.getResourceAsStream("/application.properties")
-      if (standardResourceStream != null) {
-        LOG.info("Using standard config file")
-        return standardResourceStream
-      }
-      LOG.info("Using default config file")
-      return "".byteInputStream()
-    }
-
-    fun load(): ApplicationConfig {
-      val properties = Properties().apply { load(getResourceStream()) }
+    /**
+     * Loads the master config: the file from `APP_CONFIG_PATH` if set, otherwise the `/application.properties` resource,
+     * otherwise an empty one. Each `*.properties.path` key can additionally be overridden by an environment variable
+     * (see [ConfigEnv]).
+     */
+    fun load(env: Map<String, String> = System.getenv()): ApplicationConfig {
+      val masterPath = env[ConfigEnv.APP_CONFIG_PATH]?.takeIf { it.isNotBlank() }
+      val stream = ConfigFiles.open(masterPath, "/application.properties", "master")
+      val source = ConfigSource.fromStream(stream, env)
 
       return ApplicationConfig(
-        databasePropertiesPath = properties.getProperty("database.properties.path"),
-        botPropertiesPath = properties.getProperty("bot.properties.path"),
-        searchPropertiesPath = properties.getProperty("search.properties.path"),
-        duplicateImagePropertiesPath = properties.getProperty("duplicate.image.properties.path"),
-        s3PropertiesPath = properties.getProperty("s3.properties.path")
+        databasePropertiesPath = source.string("database.properties.path", ConfigEnv.DATABASE_PROPERTIES_PATH),
+        botPropertiesPath = source.string("bot.properties.path", ConfigEnv.BOT_PROPERTIES_PATH),
+        searchPropertiesPath = source.string("search.properties.path", ConfigEnv.SEARCH_PROPERTIES_PATH),
+        duplicateImagePropertiesPath = source.string(
+          "duplicate.image.properties.path", ConfigEnv.DUPLICATE_IMAGE_PROPERTIES_PATH
+        ),
+        s3PropertiesPath = source.string("s3.properties.path", ConfigEnv.S3_PROPERTIES_PATH)
       )
     }
   }

@@ -4,6 +4,7 @@ import com.fvlaenix.queemporium.database.AdditionalImageInfo
 import com.fvlaenix.queemporium.database.CorrectAuthorMappingData
 import com.fvlaenix.queemporium.database.MessageDuplicateData
 import com.fvlaenix.queemporium.service.DuplicateImageService.DuplicateImageData
+import com.fvlaenix.queemporium.utils.Logging
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -12,11 +13,9 @@ import net.dv8tion.jda.api.entities.Message
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel
 import net.dv8tion.jda.api.utils.FileUpload
 import java.awt.image.BufferedImage
-import java.util.logging.Level
-import java.util.logging.Logger
 import javax.imageio.ImageIO
 
-private val LOG: Logger = Logger.getLogger(AnswerService::class.java.name)
+private val LOG = Logging.getLogger(AnswerService::class.java)
 
 abstract class AnswerService {
   data class ImageUploadInfo(
@@ -193,7 +192,7 @@ abstract class AnswerService {
           .queue(
             { message -> deferred.complete(message.id) },
             { error ->
-              LOG.log(Level.SEVERE, "Error while sending message: $error")
+              LOG.error("Error while sending message: $error")
               deferred.complete(null)
             }
           )

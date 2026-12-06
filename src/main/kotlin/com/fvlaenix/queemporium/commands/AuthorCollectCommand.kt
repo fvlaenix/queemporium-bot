@@ -3,21 +3,20 @@ package com.fvlaenix.queemporium.commands
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.AuthorData
 import com.fvlaenix.queemporium.database.AuthorDataConnector
+import com.fvlaenix.queemporium.utils.Logging
 import net.dv8tion.jda.api.JDA
 import net.dv8tion.jda.api.events.session.ReadyEvent
 import org.jetbrains.annotations.TestOnly
-import java.util.logging.Level
-import java.util.logging.Logger
 import kotlin.time.Duration.Companion.days
 
-private val LOG = Logger.getLogger(AuthorCollectCommand::class.java.name)
+private val LOG = Logging.getLogger(AuthorCollectCommand::class.java)
 
 class AuthorCollectCommand(
   private val authorDataConnector: AuthorDataConnector,
   coroutineProvider: BotCoroutineProvider
 ) : CoroutineListenerAdapter(coroutineProvider) {
   private fun runCollect(jda: JDA) {
-    LOG.log(Level.INFO, "Start author collect")
+    LOG.info("Start author collect")
     jda.guilds.forEach { guild ->
       val guildId = guild.id
       guild.loadMembers().onSuccess { members ->

@@ -80,7 +80,26 @@ features:
       debug: false
 ```
 
-Unknown feature keys are ignored with a warning.
+Unknown feature keys are ignored with a warning. `token` may be omitted when `QUEEMPORIUM_BOT_TOKEN` is set.
+
+### 4) Environment variable overrides (optional)
+
+Every variable below is optional. If it is not set (or is blank), the value from the config file is used exactly as
+before, so existing files and Kubernetes Secrets keep working unchanged. **When a variable is set, it wins over the
+file value.** Setting variables also lets a file omit those values (or the whole file, except the bot YAML, which is
+still needed for `features`).
+
+| Variable | Overrides |
+| --- | --- |
+| `APP_CONFIG_PATH` | location of `application.properties` (read as before) |
+| `QUEEMPORIUM_BOT_PROPERTIES_PATH`, `QUEEMPORIUM_DATABASE_PROPERTIES_PATH`, `QUEEMPORIUM_SEARCH_PROPERTIES_PATH`, `QUEEMPORIUM_DUPLICATE_IMAGE_PROPERTIES_PATH`, `QUEEMPORIUM_S3_PROPERTIES_PATH` | `*.properties.path` keys of `application.properties` |
+| `QUEEMPORIUM_BOT_TOKEN` | `token` in the bot YAML (the key may then be omitted) |
+| `QUEEMPORIUM_DB_URL`, `QUEEMPORIUM_DB_DRIVER`, `QUEEMPORIUM_DB_USER`, `QUEEMPORIUM_DB_PASSWORD`, `QUEEMPORIUM_DB_MAX_POOL_SIZE` | `url`, `driver`, `user`, `password`, `maximumPoolSize` in `database.properties` |
+| `QUEEMPORIUM_SEARCH_API_KEY` | `API_KEY` in `search.properties` |
+| `QUEEMPORIUM_DUPLICATE_IMAGE_HOSTNAME`, `QUEEMPORIUM_DUPLICATE_IMAGE_PORT` | `hostname`, `port` in `duplicate-image.properties` |
+| `QUEEMPORIUM_S3_ACCESS_KEY`, `QUEEMPORIUM_S3_SECRET_KEY`, `QUEEMPORIUM_S3_REGION`, `QUEEMPORIUM_S3_BUCKET_NAME` | `accessKey`, `secretKey`, `region`, `bucketName` in `s3.properties` |
+
+Secret values are never logged; the log only says which variable overrode which property.
 
 ## Feature Keys
 
@@ -134,6 +153,8 @@ Reference sample config in repository: `src/main/resources/bot-properties.yaml` 
 
 ## Testing Notes
 
+- All logging goes through SLF4J (`Logging.getLogger(...)`, backed by logback); `java.util.logging` is not used in
+  `src/main`. Libraries that log through JUL are bridged to SLF4J in `LaunchBot`.
 - Test base (`BaseKoinTest`) auto-enforces no unexpected WARN/ERROR logs from project packages.
 - For expected warnings/errors, tests should declare them with `expectLogs { ... }`.
 - Use fixture DSL and virtual-time helpers for deterministic command tests (
@@ -147,7 +168,8 @@ Reference sample config in repository: `src/main/resources/bot-properties.yaml` 
 ## Security
 
 - Do not commit live tokens, API keys, or credentials.
-- Prefer external config files and secret management in CI/production.
+- Prefer external config files and secret management in CI/production; secrets can also be passed through the
+  environment variables listed above.
 
 ## Credits
 

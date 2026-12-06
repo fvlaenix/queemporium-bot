@@ -41,14 +41,15 @@ Do not preserve outdated docs behavior if code differs.
 - `src/main/kotlin/com/fvlaenix/queemporium/service`: service contracts and implementations.
 - `src/main/kotlin/com/fvlaenix/queemporium/database`: Exposed connectors and persistence tables.
 - `src/test/kotlin/com/fvlaenix/queemporium`: test bootstrap, fixture DSL, scenario DSL, virtual time, log enforcement.
-- `src/main/resources`: default local config/resources (`application.properties`, yaml/properties samples, logging).
+- `src/main/resources`: default local config/resources (`application.properties`, yaml/properties samples, `logback.xml`).
 - `discord-bots-rpc`: `.proto` contracts used by Gradle protobuf generation.
 
 ## Runtime Architecture
 
 ### Boot Sequence
 
-1. `LaunchBot.main()` installs JUL->SLF4J bridge.
+1. `LaunchBot.main()` installs the JUL->SLF4J bridge (for libraries). Project code logs only via
+   `Logging.getLogger(...)` (SLF4J); do not use `java.util.logging` in `src/main`.
 2. Starts Koin with base modules (app config, bot config, core services).
 3. Loads `BotConfiguration` from YAML.
 4. Calls `FeatureLoader.load(botConfiguration)`.
@@ -78,9 +79,17 @@ Do not preserve outdated docs behavior if code differs.
 
 ### Environment Variables
 
-- Only `APP_CONFIG_PATH` is read directly by production code.
-- Legacy vars (`BOT_PROPERTIES`, `DATABASE_PROPERTIES`, `SEARCH_PROPERTIES_PATH`) appear in old docs but are not read
-  directly in current source.
+- `APP_CONFIG_PATH` selects the master `application.properties`.
+- Optional overrides (names in `ConfigEnv`, `configuration/ConfigSource.kt`) take priority over file values; unset or
+  blank variables are ignored, so old files keep working. Full table in README "Environment variable overrides":
+  `QUEEMPORIUM_BOT_TOKEN`, `QUEEMPORIUM_DB_{URL,DRIVER,USER,PASSWORD,MAX_POOL_SIZE}`, `QUEEMPORIUM_SEARCH_API_KEY`,
+  `QUEEMPORIUM_DUPLICATE_IMAGE_{HOSTNAME,PORT}`, `QUEEMPORIUM_S3_{ACCESS_KEY,SECRET_KEY,REGION,BUCKET_NAME}`, and
+  `QUEEMPORIUM_*_PROPERTIES_PATH` for the `*.properties.path` keys.
+- Legacy vars (`BOT_PROPERTIES`, `DATABASE_PROPERTIES`, `SEARCH_PROPERTIES_PATH`) appear in old docs but are not read.
+- Never log config values (tokens, passwords); log only variable/property names.
+- New loaders: open files with `ConfigFiles.open(path, defaultResource, description)` and read values with
+  `ConfigSource` (`string`/`requireString`/`int`/`long`) instead of copying stream-opening code. Each `load` takes an
+  `env` map (default `System.getenv()`) so tests can pass overrides.
 
 ### `application.properties`
 
@@ -100,7 +109,7 @@ Do not preserve outdated docs behavior if code differs.
     - Throws if file is missing or malformed.
 - `DatabaseConfiguration.load(applicationConfig)`:
     - Uses path from `database.properties.path` or `/database.properties` resource fallback.
-    - Requires `url`, `driver`, `user`, `password`.
+    - Requires `url`, `driver`, `user`, `password` (from file or environment).
     - Fails fast if missing.
 - `SearchConfiguration.load(applicationConfig)` (in `SearchCommand.kt`):
     - Uses `search.properties.path` or `/search.properties`.
@@ -111,7 +120,7 @@ Do not preserve outdated docs behavior if code differs.
 - `S3Configuration.load(applicationConfig)`:
     - Uses configured path or `/s3.properties`.
   - Requires all properties: `accessKey`, `secretKey`, `region`, `bucketName`.
-    - Throws if no file or required property is missing.
+    - Throws if a required property is missing (from file or environment).
 
 ## Feature Toggle System
 

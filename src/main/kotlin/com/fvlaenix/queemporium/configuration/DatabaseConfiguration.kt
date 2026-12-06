@@ -1,12 +1,7 @@
 package com.fvlaenix.queemporium.configuration
 
-import com.fvlaenix.queemporium.utils.Logging
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
-import java.io.InputStream
-import java.util.*
-import kotlin.io.path.Path
-import kotlin.io.path.inputStream
 
 data class DatabaseConfiguration(
   val url: String,
@@ -16,42 +11,22 @@ data class DatabaseConfiguration(
   val maximumPoolSize: Int = DEFAULT_MAXIMUM_POOL_SIZE,
 ) {
   companion object {
-    private val LOG = Logging.getLogger(DatabaseConfiguration::class.java)
-
     const val DEFAULT_MAXIMUM_POOL_SIZE = 10
 
-    private fun Properties.getSafeProperty(name: String): String =
-      getProperty(name) ?: throw IllegalArgumentException("Property $name not found")
-
-    private fun getResourceStream(applicationConfig: ApplicationConfig): InputStream {
-      val applicationConfigPropertyPath = applicationConfig.databasePropertiesPath
-      if (applicationConfigPropertyPath != null) {
-        LOG.info("Using database path from application config: $applicationConfigPropertyPath")
-        try {
-          return Path(applicationConfigPropertyPath).inputStream()
-        } catch (e: Exception) {
-          throw Exception("Can't open database config file", e)
-        }
-      }
-
-      val defaultStream = DatabaseConfiguration::class.java.getResourceAsStream("/database.properties")
-      if (defaultStream != null) {
-        LOG.info("Using default database config file")
-        return defaultStream
-      }
-
-      throw IllegalStateException("No database config file found")
-    }
-
-    fun load(applicationConfig: ApplicationConfig): DatabaseConfiguration {
-      val inputStream = getResourceStream(applicationConfig)
-      val properties = Properties().apply { load(inputStream) }
+    /**
+     * Loads the database config from the `.properties` file (path from the application config, or the
+     * `/database.properties` resource). Each value can be overridden by an environment variable (see [ConfigEnv]),
+     * so the file may be absent or incomplete as long as the environment supplies the required values.
+     */
+    fun load(applicationConfig: ApplicationConfig, env: Map<String, String> = System.getenv()): DatabaseConfiguration {
+      val stream = ConfigFiles.open(applicationConfig.databasePropertiesPath, "/database.properties", "database")
+      val source = ConfigSource.fromStream(stream, env)
       return DatabaseConfiguration(
-        url = properties.getSafeProperty("url"),
-        driver = properties.getSafeProperty("driver"),
-        user = properties.getSafeProperty("user"),
-        password = properties.getSafeProperty("password"),
-        maximumPoolSize = properties.getProperty("maximumPoolSize")?.toIntOrNull() ?: DEFAULT_MAXIMUM_POOL_SIZE
+        url = source.requireString("url", ConfigEnv.DB_URL),
+        driver = source.requireString("driver", ConfigEnv.DB_DRIVER),
+        user = source.requireString("user", ConfigEnv.DB_USER),
+        password = source.requireString("password", ConfigEnv.DB_PASSWORD),
+        maximumPoolSize = source.int("maximumPoolSize", ConfigEnv.DB_MAX_POOL_SIZE) ?: DEFAULT_MAXIMUM_POOL_SIZE
       )
     }
   }

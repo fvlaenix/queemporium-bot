@@ -15,11 +15,9 @@ import java.io.InputStream
 import java.net.URL
 import java.time.Duration
 import java.util.concurrent.ExecutionException
-import java.util.logging.Level
-import java.util.logging.Logger
 import javax.imageio.ImageIO
 
-private val LOG = Logger.getLogger(DownloadUtils::class.java.name)
+private val LOG = Logging.getLogger(DownloadUtils::class.java)
 private const val STANDARD_ATTEMPTS = 6
 
 object DownloadUtils {
@@ -59,7 +57,7 @@ object DownloadUtils {
       val image = readImageRepeatedly({ URL(url).openStream() })
       image to Size(image.width, image.height)
     } catch (e: IOException) {
-      LOG.log(Level.SEVERE, "Can't read image from url: $url", e)
+      LOG.error("Can't read image from url: $url", e)
       null
     }
   }
@@ -103,9 +101,9 @@ object DownloadUtils {
           ) to AdditionalImageInfo(attachment.fileName, attachment.isSpoiler, originalSize.width, originalSize.height)
         }
       } catch (e: IOException) {
-        LOG.log(Level.SEVERE, "Can't read attachment from file: ${attachment.url}", e)
+        LOG.error("Can't read attachment from file: ${attachment.url}", e)
       } catch (e: ExecutionException) {
-        LOG.log(Level.SEVERE, "Can't read attachment from file: ${attachment.url}", e)
+        LOG.error("Can't read attachment from file: ${attachment.url}", e)
       }
       attemptsLeft--
     }
