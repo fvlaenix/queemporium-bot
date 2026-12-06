@@ -16,17 +16,15 @@ class LongTermEmojiesStoreCommand(
   emojiDataConnector: EmojiDataConnector,
   private val config: LongTermEmojiesStoreCommandConfig,
   coroutineProvider: BotCoroutineProvider,
-  private val messagesStoreCommand: MessagesStoreCommand
-) : AbstractEmojiesStoreCommand(messageDataConnector, messageEmojiDataConnector, emojiDataConnector, coroutineProvider) {
+  messagesStoreCommand: MessagesStoreCommand
+) : AbstractEmojiesStoreCommand(
+  messageDataConnector, messageEmojiDataConnector, emojiDataConnector, messagesStoreCommand, coroutineProvider
+) {
 
   override suspend fun onReadySuspend(event: ReadyEvent) {
     runCatching {
-      runOverOldWithMessageStore(
-        messagesStoreCommand,
+      collectEmojis(
         config.distanceInDays.days,
-        config.guildThreshold,
-        config.channelThreshold,
-        config.messageThreshold,
         config.emojisThreshold,
         config.isShuffle
       )

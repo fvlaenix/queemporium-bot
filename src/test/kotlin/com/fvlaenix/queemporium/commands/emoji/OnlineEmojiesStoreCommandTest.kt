@@ -10,7 +10,7 @@ import kotlin.test.Ignore
 class OnlineEmojiesStoreCommandTest : BaseEmojiStoreCommandTest() {
 
   override fun getFeatureKeysForTest(): Array<String> {
-    return arrayOf(FeatureKeys.ONLINE_EMOJI)
+    return arrayOf(FeatureKeys.MESSAGES_STORE, FeatureKeys.ONLINE_EMOJI)
   }
 
   override var autoStartEnvironment: Boolean = false

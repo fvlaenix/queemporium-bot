@@ -1,6 +1,7 @@
 package com.fvlaenix.queemporium.commands.duplicate
 
 import com.fvlaenix.queemporium.features.FeatureKeys
+import com.fvlaenix.queemporium.mock.createTestAttachment
 import com.fvlaenix.queemporium.verification.verify
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -8,7 +9,7 @@ import kotlin.test.assertEquals
 class UploadPicturesCommandTest : BaseDuplicateCommandTest() {
 
   override fun getFeaturesForTest(): Array<String> {
-    return arrayOf(FeatureKeys.UPLOAD_PICTURES)
+    return arrayOf(FeatureKeys.MESSAGES_STORE, FeatureKeys.UPLOAD_PICTURES)
   }
 
   override var autoStartEnvironment: Boolean = false
@@ -160,5 +161,39 @@ class UploadPicturesCommandTest : BaseDuplicateCommandTest() {
     answerService.verify {
       messageCount(0)
     }
+  }
+
+  @Test
+  fun `test upload command processes messages from oldest to newest`() {
+    val sent = (1..4).map { index ->
+      sendMessageWithImage(messageText = "Message $index", fileName = "ordered_$index.jpg")
+    }
+
+    startEnvironment()
+    env.awaitAll()
+
+    assertEquals(
+      sent.map { it.id },
+      mockDuplicateService.addImageMessageIds(),
+      "Originals must be uploaded before the messages that follow them"
+    )
+  }
+
+  @Test
+  fun `test upload command skips duplicate report channel`() {
+    env.sendMessage(
+      defaultGuildName,
+      defaultDuplicateChannelName,
+      testUser,
+      "Report in duplicate channel",
+      listOf(createTestAttachment("report_image.jpg", 100, 100, false))
+    )
+    env.awaitAll()
+    sendMessageWithImage(messageText = "Regular message", fileName = "regular_image.jpg")
+
+    startEnvironment()
+    env.awaitAll()
+
+    assertEquals(1, duplicates.countAddImageRequests(), "Only the regular channel must be scanned")
   }
 }

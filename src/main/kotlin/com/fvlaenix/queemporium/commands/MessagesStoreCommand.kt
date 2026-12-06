@@ -1,8 +1,8 @@
 package com.fvlaenix.queemporium.commands
 
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
-import com.fvlaenix.queemporium.database.MessageData
 import com.fvlaenix.queemporium.database.MessageDataConnector
+import com.fvlaenix.queemporium.database.toMessageData
 import com.fvlaenix.queemporium.service.MessageStoreService
 import com.fvlaenix.queemporium.utils.Logging
 import kotlinx.coroutines.CompletableDeferred
@@ -41,18 +41,7 @@ class MessagesStoreCommand(
   )
 
   private fun computeMessage(message: Message) {
-    val messageId = message.id
-    val messageData = MessageData(
-      messageId = messageId,
-      guildId = message.guildId,
-      channelId = message.channelId,
-      text = message.contentRaw,
-      url = message.jumpUrl,
-      authorId = message.author.id,
-      epoch = message.timeCreated.toEpochSecond(),
-    )
-
-    messageDataConnector.add(messageData)
+    messageDataConnector.add(message.toMessageData())
   }
 
   override suspend fun onReadySuspend(event: ReadyEvent) {

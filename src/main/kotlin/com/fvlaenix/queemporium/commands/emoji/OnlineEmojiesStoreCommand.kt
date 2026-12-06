@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.commands.emoji
 
+import com.fvlaenix.queemporium.commands.MessagesStoreCommand
 import com.fvlaenix.queemporium.commands.halloffame.HallOfFameCommand
 import com.fvlaenix.queemporium.configuration.commands.OnlineEmojiesStoreCommandConfig
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
@@ -19,20 +20,19 @@ class OnlineEmojiesStoreCommand(
   messageEmojiDataConnector: MessageEmojiDataConnector,
   emojiDataConnector: EmojiDataConnector,
   private val config: OnlineEmojiesStoreCommandConfig,
-  coroutineProvider: BotCoroutineProvider
-) : AbstractEmojiesStoreCommand(messageDataConnector, messageEmojiDataConnector, emojiDataConnector, coroutineProvider) {
+  coroutineProvider: BotCoroutineProvider,
+  messagesStoreCommand: MessagesStoreCommand
+) : AbstractEmojiesStoreCommand(
+  messageDataConnector, messageEmojiDataConnector, emojiDataConnector, messagesStoreCommand, coroutineProvider
+) {
   private var jda: JDA? = null
 
   override suspend fun onReadySuspend(event: ReadyEvent) {
     jda = event.jda
     while (true) {
       runCatching {
-        runOverOld(
-          event.jda,
+        collectEmojis(
           config.distanceInDays.days,
-          config.guildThreshold,
-          config.channelThreshold,
-          config.messageThreshold,
           config.emojisThreshold,
           false
         )

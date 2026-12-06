@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.database
 
+import net.dv8tion.jda.api.entities.Message
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 
@@ -11,6 +12,17 @@ data class MessageData(
   val url: String,
   val authorId: String,
   val epoch: Long,
+)
+
+/** Builds the stored [MessageData] snapshot of a JDA [Message]. */
+fun Message.toMessageData(): MessageData = MessageData(
+  messageId = id,
+  guildId = guildId,
+  channelId = channelId,
+  text = contentRaw,
+  url = jumpUrl,
+  authorId = author.id,
+  epoch = timeCreated.toEpochSecond(),
 )
 
 object MessageDataTable : Table() {

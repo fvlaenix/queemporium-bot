@@ -33,7 +33,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
     })
 
     before {
-      enableFeature(FeatureKeys.ONLINE_EMOJI)
+      enableFeatures(FeatureKeys.MESSAGES_STORE, FeatureKeys.ONLINE_EMOJI)
       enableFeature(FeatureKeys.HALL_OF_FAME)
       enableFeature(FeatureKeys.SET_HALL_OF_FAME)
 
@@ -102,7 +102,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
     })
 
     before {
-      enableFeature(FeatureKeys.ONLINE_EMOJI)
+      enableFeatures(FeatureKeys.MESSAGES_STORE, FeatureKeys.ONLINE_EMOJI)
 
       user("alice")
       user("bob")
@@ -135,7 +135,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
     })
 
     before {
-      enableFeature(FeatureKeys.ONLINE_EMOJI)
+      enableFeatures(FeatureKeys.MESSAGES_STORE, FeatureKeys.ONLINE_EMOJI)
 
       user("alice")
       user("bob")
@@ -184,7 +184,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
     })
 
     before {
-      enableFeature(FeatureKeys.ONLINE_EMOJI)
+      enableFeatures(FeatureKeys.MESSAGES_STORE, FeatureKeys.ONLINE_EMOJI)
       enableFeature(FeatureKeys.HALL_OF_FAME)
       enableFeature(FeatureKeys.SET_HALL_OF_FAME)
 
@@ -253,7 +253,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
     })
 
     before {
-      enableFeature(FeatureKeys.ONLINE_EMOJI)
+      enableFeatures(FeatureKeys.MESSAGES_STORE, FeatureKeys.ONLINE_EMOJI)
       enableFeature(FeatureKeys.HALL_OF_FAME)
       enableFeature(FeatureKeys.SET_HALL_OF_FAME)
 
@@ -322,7 +322,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
     })
 
     before {
-      enableFeature(FeatureKeys.ONLINE_EMOJI)
+      enableFeatures(FeatureKeys.MESSAGES_STORE, FeatureKeys.ONLINE_EMOJI)
       enableFeature(FeatureKeys.HALL_OF_FAME)
       enableFeature(FeatureKeys.SET_HALL_OF_FAME)
 
@@ -396,7 +396,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
     })
 
     before {
-      enableFeature(FeatureKeys.ONLINE_EMOJI)
+      enableFeatures(FeatureKeys.MESSAGES_STORE, FeatureKeys.ONLINE_EMOJI)
       enableFeature(FeatureKeys.HALL_OF_FAME)
       enableFeature(FeatureKeys.SET_HALL_OF_FAME)
 
@@ -474,7 +474,7 @@ class OnlineEmojiReactionIntegrationTest : BaseKoinTest() {
     })
 
     before {
-      enableFeature(FeatureKeys.ONLINE_EMOJI)
+      enableFeatures(FeatureKeys.MESSAGES_STORE, FeatureKeys.ONLINE_EMOJI)
       enableFeature(FeatureKeys.HALL_OF_FAME)
       enableFeature(FeatureKeys.SET_HALL_OF_FAME)
 

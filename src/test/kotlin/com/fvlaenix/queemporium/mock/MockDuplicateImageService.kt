@@ -43,6 +43,10 @@ class MockDuplicateImageService : DuplicateImageService {
   fun countAddImageRequests(): Int =
     requests.count { it is AddImageRequest }
 
+  /** Ids of the messages passed to [addImageWithCheck], in the order of the calls. */
+  fun addImageMessageIds(): List<String> =
+    requests.filterIsInstance<AddImageRequest>().map { it.messageId }
+
   override suspend fun addImageWithCheck(
     message: Message,
     compressSize: CompressSize,

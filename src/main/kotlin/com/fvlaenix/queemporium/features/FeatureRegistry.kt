@@ -193,6 +193,7 @@ object FeatureRegistry {
               get(),
               get(),
               get(),
+              get(),
               get()
             )
           } bind net.dv8tion.jda.api.hooks.ListenerAdapter::class
@@ -322,6 +323,7 @@ object FeatureRegistry {
           single { config }
           single {
             OnlineEmojiesStoreCommand(
+              get(),
               get(),
               get(),
               get(),

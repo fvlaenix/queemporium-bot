@@ -5,13 +5,14 @@ import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.*
 import com.fvlaenix.queemporium.service.AnswerService
 import com.fvlaenix.queemporium.service.DuplicateImageService
+import com.fvlaenix.queemporium.service.MessageStoreService
 import com.fvlaenix.queemporium.utils.CoroutineUtils
 import com.fvlaenix.queemporium.utils.Logging
 import kotlinx.coroutines.withContext
-import net.dv8tion.jda.api.JDA
-import net.dv8tion.jda.api.entities.Guild
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.toList
 import net.dv8tion.jda.api.entities.Message
-import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel
 import kotlin.coroutines.coroutineContext
 
 abstract class ReportPictureCommand(
@@ -31,15 +32,7 @@ abstract class ReportPictureCommand(
     val duplicateChannel = message.guild.getTextChannelById(duplicateChannelId) ?: return
 
     val messageId = message.id
-    val messageData = MessageData(
-      messageId = messageId,
-      guildId = message.guildId,
-      channelId = message.channelId,
-      text = message.contentRaw,
-      url = message.jumpUrl,
-      authorId = message.author.id,
-      epoch = message.timeCreated.toEpochSecond(),
-    )
+    val messageData = message.toMessageData()
     val messageDuplicateData = MessageDuplicateData(
       messageId = messageId,
       hasSource = message.contentRaw.contains("http"),
@@ -110,27 +103,64 @@ abstract class ReportPictureCommand(
     }
   }
 
-  suspend fun runOverOld(jda: JDA, takeWhile: (Message) -> Boolean, computeMessage: suspend (Message) -> Unit) {
-    val computeGuild: (Guild) -> List<MessageChannel> = { guild ->
-      val guildId = guild.id
-      guild.channels.mapNotNull channel@{ channel ->
-        val channelId = channel.id
-        if (channel is MessageChannel) {
-          if (guildInfoConnector.isChannelExcluded(guildId, channelId)) return@channel null
-          if (guildInfoConnector.getDuplicateInfoChannel(guildId) == channelId) return@channel null
-          channel
-        } else {
-          null
+  /**
+   * Walks the history shared through [MessageStoreService] channel by channel, skipping excluded channels and
+   * the duplicate report channel. Messages reach Discord newest-first, but within a channel they are handed to
+   * [process] oldest-first, so original messages are processed before their duplicates.
+   *
+   * [takeWhile] is evaluated on the newest-first stream and ends the walk of a channel at the first `false`.
+   * The caller owns the [MessageStoreService.registerConsumer]/[MessageStoreService.unregisterConsumer] pair.
+   */
+  protected suspend fun scanChannelsOldestFirst(
+    messageStoreService: MessageStoreService,
+    jobName: String,
+    takeWhile: suspend (Message) -> Boolean,
+    process: suspend (Message) -> Unit
+  ) {
+    var totalGuilds = 0
+    var totalChannels = 0
+    var totalMessages = 0
+
+    messageStoreService.guilds().collect { guild ->
+      totalGuilds++
+      reportLog.info("$jobName: Processing guild $totalGuilds (${guild.id})")
+
+      guild.channels().filter { channel ->
+        when {
+          guildInfoConnector.isChannelExcluded(guild.id, channel.id) -> {
+            reportLog.info("$jobName: Skipping excluded channel ${channel.id} in guild ${guild.id}")
+            false
+          }
+
+          guildInfoConnector.getDuplicateInfoChannel(guild.id) == channel.id -> {
+            reportLog.info("$jobName: Skipping duplicate report channel ${channel.id} in guild ${guild.id}")
+            false
+          }
+
+          else -> true
+        }
+      }.collect { channel ->
+        totalChannels++
+        reportLog.info("$jobName: Processing channel $totalChannels (${channel.id})")
+
+        val messagesToProcess = channel.messages()
+          .takeWhile(takeWhile)
+          .toList()
+          .asReversed()
+
+        reportLog.info("$jobName: Processing ${messagesToProcess.size} messages for channel ${channel.id} (oldest-first)")
+
+        messagesToProcess.forEachIndexed { index, message ->
+          process(message)
+          totalMessages++
+          val processedInChannel = index + 1
+          if (processedInChannel % 100 == 0 || processedInChannel == messagesToProcess.size) {
+            reportLog.info("$jobName: Processed $processedInChannel/${messagesToProcess.size} messages for channel ${channel.id}")
+          }
         }
       }
     }
 
-    runOverOld(
-      jda = jda,
-      jobName = "DuplicatePicture",
-      computeGuild = computeGuild,
-      takeWhile = takeWhile,
-      computeMessage = computeMessage
-    )
+    reportLog.info("$jobName: Finish - processed $totalMessages messages across $totalChannels channels in $totalGuilds guilds")
   }
 }
