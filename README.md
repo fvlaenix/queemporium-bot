@@ -27,6 +27,20 @@ dependencies you enable.
 - `./gradlew runServerJar` - build `build/libs/runServer.jar`.
 - `./gradlew clean` - remove build outputs.
 
+### Lint (ktlint)
+
+[ktlint](https://pinterest.github.io/ktlint/) runs as part of `./gradlew check` (and therefore `build`) and in CI on every
+pull request. It is configured in soft mode: violations that already existed when the linter was introduced are recorded
+in `config/ktlint/baseline.xml` and are not reported; new violations are printed and written to `build/reports/ktlint/`,
+but do not fail the build. Style settings (2-space indent, 120 columns) live in `.editorconfig`.
+
+- `./gradlew ktlintCheck` - run the linter only.
+- `./gradlew ktlintCheck -PktlintStrict` - run the linter and fail on any new violation.
+- `./gradlew ktlintFormat` - auto-fix violations in files you touched (review the diff; it also rewrites baseline-covered
+  code in those files, so avoid running it on unrelated files).
+- `./gradlew ktlintGenerateBaseline` - regenerate the baseline after fixing old violations or when intentionally accepting
+  the current state. Commit the updated `config/ktlint/baseline.xml`.
+
 ## Configuration
 
 ### 1) Master config location
