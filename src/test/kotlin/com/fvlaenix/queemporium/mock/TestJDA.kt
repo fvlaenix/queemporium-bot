@@ -1,5 +1,6 @@
 package com.fvlaenix.queemporium.mock
 
+import com.fvlaenix.queemporium.DiscordBot
 import net.dv8tion.jda.api.JDA
 import net.dv8tion.jda.api.Permission
 import net.dv8tion.jda.api.entities.*
@@ -84,13 +85,17 @@ class TestJDA : JDA {
   }
 
   fun notifyReactionAdd(messageReactionAddEvent: MessageReactionAddEvent) {
+    // Discord only sends reaction events to bots that asked for the intent; the test double must not be more generous.
+    check(GatewayIntent.GUILD_MESSAGE_REACTIONS in gatewayIntents) {
+      "Reaction events are not delivered without GUILD_MESSAGE_REACTIONS in DiscordBot.INTENTS"
+    }
     listeners.forEach { listenerAdapter -> listenerAdapter.onMessageReactionAdd(messageReactionAddEvent) }
   }
 
   override fun getStatus(): JDA.Status = JDA.Status.CONNECTED
 
   override fun getGatewayIntents(): EnumSet<GatewayIntent?> {
-    TODO("Not yet implemented")
+    return EnumSet.copyOf<GatewayIntent?>(DiscordBot.INTENTS)
   }
 
   override fun getCacheFlags(): EnumSet<CacheFlag?> {

@@ -178,10 +178,38 @@ class HallOfFameService(
         updateDebouncer.emit(messageId, guildId, emojiCount)
       }
 
+      existingEntry.state == HallOfFameState.NOT_SELECTED -> {
+        // The backfill cycle only parks messages above the threshold; a live reaction means the message is still
+        // being talked about, so it is posted now instead of waiting for a manual `hall-of-fame oldest`.
+        LOG.info("Message $messageId was parked as NOT_SELECTED and got a new reaction ($emojiCount), posting it")
+        postParked(existingEntry, emojiCount)
+      }
+
       else -> {
-        if (debug) LOG.debug("Hall of Fame entry $messageId exists in state ${existingEntry.state}, not posted yet")
+        // TO_SEND is already queued for the send cycle; POSTING is being handled by another poster.
+        LOG.info("Message $messageId is above the threshold but already in state ${existingEntry.state}, not posting online")
       }
     }
+  }
+
+  private suspend fun postParked(entry: HallOfFameMessage, reactionCount: Int) {
+    if (jda == null) {
+      LOG.warn("JDA not available, cannot post message immediately")
+      return
+    }
+    if (!hallOfFameConnector.tryClaimForPosting(entry.messageId, HallOfFameState.NOT_SELECTED)) {
+      if (debug) LOG.debug("Hall of Fame entry ${entry.messageId} is no longer NOT_SELECTED, skipping")
+      return
+    }
+    post(
+      Claim(
+        messageId = entry.messageId,
+        guildId = entry.guildId,
+        timestamp = entry.timestamp,
+        rollback = { hallOfFameConnector.releaseClaim(entry.messageId, HallOfFameState.NOT_SELECTED) }
+      ),
+      reactionCount = reactionCount
+    )
   }
 
   private suspend fun postOnlineCrossing(messageId: String, guildId: String, reactionCount: Int) {

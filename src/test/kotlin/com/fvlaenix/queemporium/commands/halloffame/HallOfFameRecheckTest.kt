@@ -158,6 +158,52 @@ class HallOfFameRecheckTest : BaseKoinTest() {
 
   @Test
   @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `recheckMessage posts a message parked as NOT_SELECTED by the backfill`() = testBot {
+    withVirtualTime(Instant.now())
+
+    before {
+      enableFeature(FeatureKeys.HALL_OF_FAME)
+      enableFeature(FeatureKeys.SET_HALL_OF_FAME)
+
+      user("admin")
+      user("alice")
+      guild("test-guild") {
+        member("admin", isAdmin = true)
+        channel("general") {
+          message(author = "alice", text = "Great post!")
+        }
+        channel("hof")
+      }
+    }
+
+    setup {
+      hallOfFame.configureBlocking("test-guild", "hof", threshold = 10, adminUserId = "admin")
+    }
+
+    scenario {
+      val guild = guild("test-guild")
+      val message = message(channel(guild, "general"), 0, MessageOrder.OLDEST_FIRST)
+
+      hallOfFame.seedMessageToCount("test-guild", "general", 0, count = 10)
+
+      // the backfill only parks the message: nothing is announced yet
+      hallOfFame.recheckGuild(guild.id)
+      val connector = org.koin.core.context.GlobalContext.get().get<com.fvlaenix.queemporium.database.HallOfFameConnector>()
+      kotlin.test.assertEquals(
+        com.fvlaenix.queemporium.database.HallOfFameState.NOT_SELECTED,
+        connector.getMessage(message.id)?.state
+      )
+
+      // a live reaction on the parked message is what makes it appear in the channel
+      hallOfFame.recheckMessage(message, guild.id)
+      awaitAll()
+
+      hallOfFame.expectQueued(message, isSent = true)
+    }
+  }
+
+  @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
   fun `recheckMessage when already in queue not sent does not duplicate`() = testBot {
     withVirtualTime(Instant.now())
 
