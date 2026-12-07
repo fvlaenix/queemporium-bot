@@ -16,9 +16,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import net.dv8tion.jda.api.entities.Message
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import java.time.Instant
@@ -46,6 +48,22 @@ private class ControlledAnswerService : MockAnswerService() {
   val failWithException = AtomicInteger(0)
 
   val delivered = AtomicInteger(0)
+
+  /** Number of upcoming forwards Discord refuses, e.g. because an attachment is too big. */
+  val failForward = AtomicInteger(0)
+
+  override suspend fun forwardMessage(
+    message: Message,
+    destination: MessageChannel,
+    successCallback: (Message) -> Unit,
+    failedCallback: (Throwable) -> Unit
+  ): Deferred<String?> {
+    if (failForward.getAndUpdate { if (it > 0) it - 1 else 0 } > 0) {
+      failedCallback(IllegalStateException("40005: Message size exceeds maximum allowed"))
+      return CompletableDeferred<String?>().also { it.complete(null) }
+    }
+    return super.forwardMessage(message, destination, successCallback, failedCallback)
+  }
 
   override suspend fun sendMessage(
     destination: MessageChannel,
@@ -218,6 +236,42 @@ class HallOfFameServiceRaceTest : BaseKoinTest() {
       awaitAll()
 
       assertEquals(1, answers.delivered.get())
+      hallOfFame.expectQueued(message, isSent = true)
+    }
+  }
+
+  @Test
+  @Timeout(value = 30, unit = TimeUnit.SECONDS)
+  fun `a refused forward is explained after the announcement and the message is not posted again`() = testBot {
+    withVirtualTime(Instant.now())
+    val answers = ControlledAnswerService()
+    answers.failForward.set(1)
+    withAnswerService(answers)
+    fixture()
+    setup {
+      hallOfFame.seedMessageToCount("test-guild", "general", 0, count = 3)
+      hallOfFame.configureViaCommand("test-guild", "hof", threshold = 3, adminUserId = "admin")
+    }
+    expectLogs {
+      error(SERVICE_LOGGER, count = 1, messageContains = "Failed to forward message")
+    }
+
+    scenario {
+      val guild = guild("test-guild")
+      val message = message(channel(guild, "general"), 0, MessageOrder.OLDEST_FIRST)
+
+      hallOfFame.recheckMessage(message, guild.id)
+      awaitAll()
+      hallOfFame.recheckMessage(message, guild.id)
+      awaitAll()
+
+      val hofChannelId = channel(guild, "hof").id
+      val posted = answers.answers.filter { it.channelId == hofChannelId && !it.text.contains("histogram") }
+        .map { it.text }
+        .filter { it.startsWith("Message reached") || it.startsWith("I can't forward") }
+      assertEquals(2, posted.size, "one announcement and one explanation, got $posted")
+      assertTrue(posted[0].startsWith("Message reached"))
+      assertTrue(posted[1].startsWith("I can't forward"))
       hallOfFame.expectQueued(message, isSent = true)
     }
   }

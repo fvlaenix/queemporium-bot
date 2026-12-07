@@ -13,10 +13,13 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.dv8tion.jda.api.JDA
+import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.hours
 
 private val LOG = Logging.getLogger(HallOfFameService::class.java)
+private const val FORWARD_FAILED_TEXT =
+  "I can't forward this message here (an attachment may be too big). Please open it by the link above."
 
 /**
  * Hall of Fame business logic: backfill of candidates, posting announcements, keeping counters up to date and the
@@ -350,8 +353,25 @@ class HallOfFameService(
       null
     }
 
+    // Without the forward the announcement is only a link, so say why instead of leaving it bare
+    val followUp = forwardMessage ?: explainFailedForward(messageId, targetChannel)
+
     LOG.info("Posted Hall of Fame message $messageId with $count reactions")
-    return listOfNotNull(sentMessageId, forwardMessage)
+    return listOfNotNull(sentMessageId, followUp)
+  }
+
+  /**
+   * Sends [FORWARD_FAILED_TEXT] after the announcement. A separate message, so counter updates (which rewrite the
+   * announcement) keep it. Returns its id, or null if it could not be sent either; never fails the post.
+   */
+  private suspend fun explainFailedForward(messageId: String, targetChannel: MessageChannel): String? = try {
+    answerService.sendMessage(destination = targetChannel, text = FORWARD_FAILED_TEXT).await()
+  } catch (e: CancellationException) {
+    throw e
+  } catch (e: Exception) {
+    BotMetrics.handlerError("HallOfFameService", "forward_explanation")
+    LOG.error("Failed to explain the missing forward of message $messageId", e)
+    null
   }
 
   private suspend fun updatePostedMessage(messageId: String, guildId: String, newCount: Int) {
