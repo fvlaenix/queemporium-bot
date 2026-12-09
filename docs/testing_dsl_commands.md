@@ -56,8 +56,18 @@ scenario {
 ```
 
 Forms of `configureViaCommand`: `(start: Instant, interval: Duration, count)` (whole minutes, the command's precision),
-`(start: String?, finish: String?, count: Int?, year: Int?, sourceChannelId)` (`dd-MM-yyyy-HH:mm`, anything left out gets
-the command's default) and `(command = "<one parameter line per batch>")`.
+`(start: String?, finish: String?, count: Int?, year: Int?, sourceChannelId, topFrom: String?, topTo: String?)`
+(`dd-MM-yyyy-HH:mm`, anything left out gets the command's default) and `(command = "<one parameter line per batch>")`.
+
+The selection window can be set explicitly instead of `year`: `topFrom` / `topTo` (`dd-MM-yyyy-HH:mm`, UTC, window
+`(topFrom, topTo]`, only together, `topFrom` strictly before `topTo`, not with `year`). It is independent of the
+publication schedule (`start` / `finish`): `topFrom = "01-06-2024-00:00", topTo = "30-06-2024-00:00"` with
+`start = "05-12-2024-00:00"` publishes the top of June in December. Any token of a parameter line that is not one of
+`start/finish/guildId/count/channelId/channelName/year/topFrom/topTo` is rejected (`Unknown parameter '...'`), so
+a mistyped key in the `command = ...` form fails the command instead of being ignored. Rejections log WARNs: declare
+them with `expectLogs { warn("com.fvlaenix.queemporium.commands.advent.AdventCommand", count = N) }`
+(1 for errors found while building the queue, 2 for errors found while parsing a parameter line); the sample tests are in
+`commands/advent/AdventTopWindowTest`.
 
 Announcement texts come from the command (`Message number N from <author> with R reactions: <url>!`); to check *which*
 message was revealed use `expectEntryPosted` (the forwarded original).

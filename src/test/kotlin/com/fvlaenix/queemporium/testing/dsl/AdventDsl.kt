@@ -59,6 +59,7 @@ class AdventDsl(
   /**
    * Same as the [command] overload, but builds the single parameter line from named arguments.
    * `null` arguments are left out, so the command defaults (derived from the clock) apply.
+   * [topFrom]/[topTo] (`dd-MM-yyyy-HH:mm`, UTC) set the selection window instead of [year]; use them together.
    */
   fun configureViaCommand(
     guildId: String,
@@ -69,6 +70,8 @@ class AdventDsl(
     count: Int? = null,
     year: Int? = null,
     sourceChannelId: String? = null,
+    topFrom: String? = null,
+    topTo: String? = null,
     expectError: String? = null
   ): AdventCommandResult {
     val parts = mutableListOf<String>()
@@ -77,6 +80,8 @@ class AdventDsl(
     count?.let { parts.add("count:$it") }
     year?.let { parts.add("year:$it") }
     sourceChannelId?.let { parts.add("channelId:${setupContext.channel(guildId, it).id}") }
+    topFrom?.let { parts.add("topFrom:$it") }
+    topTo?.let { parts.add("topTo:$it") }
     return sendStartAdvent(guildId, postChannelId, adminUserId, parts.joinToString(" "), expectError)
   }
 

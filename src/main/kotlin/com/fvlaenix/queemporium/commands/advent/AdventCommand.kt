@@ -53,6 +53,8 @@ class AdventCommand(
     private const val MESSAGE_ADVENT_NOT_CONFIGURED = "Advent is not configured for this server."
     private const val MESSAGE_NO_UNREVEALED_ENTRIES = "No unrevealed advent entries left."
 
+    private const val KNOWN_PARAMETERS = "start, finish, guildId, count, channelId, channelName, year, topFrom, topTo"
+
     private val DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("dd-MM-yyyy-HH:mm")
   }
 
@@ -322,7 +324,9 @@ class AdventCommand(
     val channelId: String?,
     val channelName: String?,
     val count: Int,
-    val year: Int
+    val year: Int,
+    val topFrom: String?,
+    val topTo: String?
   )
 
   private fun parseCommandArguments(
@@ -350,10 +354,13 @@ class AdventCommand(
       "channelId" to null as String?,
       "channelName" to null as String?,
       "count" to DEFAULT_COUNT.toString(),
-      "year" to currentYear.toString()
+      "year" to currentYear.toString(),
+      "topFrom" to null as String?,
+      "topTo" to null as String?
     )
+    var yearGiven = false
 
-    arguments.forEach { argument ->
+    arguments.filter { it.isNotBlank() }.forEach { argument ->
       when {
         argument.startsWith("start:") -> values["start"] = argument.removePrefix("start:")
         argument.startsWith("finish:") -> values["finish"] = argument.removePrefix("finish:")
@@ -361,8 +368,24 @@ class AdventCommand(
         argument.startsWith("count:") -> values["count"] = argument.removePrefix("count:")
         argument.startsWith("channelId:") -> values["channelId"] = argument.removePrefix("channelId:")
         argument.startsWith("channelName:") -> values["channelName"] = argument.removePrefix("channelName:")
-        argument.startsWith("year:") -> values["year"] = argument.removePrefix("year:")
+        argument.startsWith("year:") -> {
+          values["year"] = argument.removePrefix("year:")
+          yearGiven = true
+        }
+
+        argument.startsWith("topFrom:") -> values["topFrom"] = argument.removePrefix("topFrom:")
+        argument.startsWith("topTo:") -> values["topTo"] = argument.removePrefix("topTo:")
+        else -> errors.add("Unknown parameter '$argument'. Known parameters: $KNOWN_PARAMETERS")
       }
+    }
+
+    val hasTopFrom = values["topFrom"] != null
+    val hasTopTo = values["topTo"] != null
+    if (hasTopFrom != hasTopTo) {
+      errors.add("Parameters topFrom and topTo must be used together (missing ${if (hasTopFrom) "topTo" else "topFrom"})")
+    }
+    if ((hasTopFrom || hasTopTo) && yearGiven) {
+      errors.add("Parameters topFrom/topTo cannot be combined with year")
     }
 
     val count = values["count"]?.toIntOrNull() ?: DEFAULT_COUNT
@@ -382,7 +405,9 @@ class AdventCommand(
       channelId = values["channelId"],
       channelName = values["channelName"],
       count = count,
-      year = year
+      year = year,
+      topFrom = values["topFrom"],
+      topTo = values["topTo"]
     )
 
     return params to errors
@@ -490,16 +515,40 @@ class AdventCommand(
         return@flatMap emptyList()
       }
 
-      val startOfYear = toEpochMillis(parseDateTime("01-12-${params.year - 1}-00:00"))
-      val endOfYear = toEpochMillis(parseDateTime("01-12-${params.year}-00:00"))
+      // Selection window: explicit topFrom/topTo, otherwise the year window 01-12-(year-1) .. 01-12-year.
+      val topStart: Long
+      val topEnd: Long
+      if (params.topFrom != null && params.topTo != null) {
+        val topFromDateTime = try {
+          parseDateTime(params.topFrom)
+        } catch (e: DateTimeParseException) {
+          errors.add("Invalid topFrom date format: ${params.topFrom}. Expected format: dd-MM-yyyy-HH:mm")
+          return@flatMap emptyList()
+        }
+        val topToDateTime = try {
+          parseDateTime(params.topTo)
+        } catch (e: DateTimeParseException) {
+          errors.add("Invalid topTo date format: ${params.topTo}. Expected format: dd-MM-yyyy-HH:mm")
+          return@flatMap emptyList()
+        }
+        topStart = toEpochMillis(topFromDateTime)
+        topEnd = toEpochMillis(topToDateTime)
+        if (topStart >= topEnd) {
+          errors.add("topFrom must be before topTo")
+          return@flatMap emptyList()
+        }
+      } else {
+        topStart = toEpochMillis(parseDateTime("01-12-${params.year - 1}-00:00"))
+        topEnd = toEpochMillis(parseDateTime("01-12-${params.year}-00:00"))
+      }
 
       // Use the resolved channel ID if a channel was resolved, otherwise use the params channelId (which may be null for all-channels query)
       val queryChannelId = channel?.id ?: params.channelId
 
-      LOG.info("Querying top messages: guildId=${params.guildId}, channelId=$queryChannelId, startOfYear=$startOfYear, endOfYear=$endOfYear, count=${params.count}")
+      LOG.info("Querying top messages: guildId=${params.guildId}, channelId=$queryChannelId, topStart=$topStart, topEnd=$topEnd, count=${params.count}")
 
       val messages =
-        emojiDataConnector.getTopMessages(params.guildId, queryChannelId, startOfYear, endOfYear, params.count)
+        emojiDataConnector.getTopMessages(params.guildId, queryChannelId, topStart, topEnd, params.count)
           .reversed()
 
       LOG.info("Query returned ${messages.size} messages")
