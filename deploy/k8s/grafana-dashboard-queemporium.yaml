@@ -1,0 +1,1456 @@
+# Grafana dashboard for queemporium-bot and duplicate-images-service (QUEEMPORIUM-44).
+# The Grafana sidecar loads ConfigMaps labelled ingress_dashboards=1 from namespace monitoring
+# into the main organization (same as monitoring/dashboard-gitlab-ci-queue).
+# Applied by the owner through the infra hub procedure, never by CI.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-queemporium
+  namespace: monitoring
+  labels:
+    app: queemporium-dashboard
+    grafana_dashboard: "1"
+    ingress_dashboards: "1"
+data:
+  queemporium.json: |
+    {
+     "uid": "queemporium-ops",
+     "title": "QueEmporium — бот и поиск дубликатов",
+     "tags": [
+      "queemporium",
+      "discord"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-24h",
+      "to": "now"
+     },
+     "editable": true,
+     "graphTooltip": 1,
+     "templating": {
+      "list": [
+       {
+        "name": "loki",
+        "label": "Loki",
+        "type": "datasource",
+        "query": "loki",
+        "hide": 0,
+        "refresh": 1,
+        "current": {}
+       }
+      ]
+     },
+     "panels": [
+      {
+       "id": 1,
+       "type": "row",
+       "title": "Состояние",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 2,
+       "type": "stat",
+       "title": "Доступность /metrics",
+       "description": "1 = Prometheus забирает метрики. 0 = приложение лежит или не отвечает.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "up{namespace=\"discord\", job=~\"queemporium-classic-metrics|duplicate-images-metrics\"}",
+         "legendFormat": "{{job}}",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "green",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name"
+       }
+      },
+      {
+       "id": 3,
+       "type": "stat",
+       "title": "Рестарты контейнеров за 24 ч",
+       "description": "Перезапуски из-за падений (выкатки новых подов сюда не попадают).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"discord\", container=~\"queemporium-classic|duplicate-images\"}[24h]))",
+         "legendFormat": "{{container}}",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "decimals": 0,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name"
+       }
+      },
+      {
+       "id": 4,
+       "type": "stat",
+       "title": "Ошибки в логах за 24 ч (Loki)",
+       "description": "Строки ERROR (бот) и SEVERE (сервис) за сутки.",
+       "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "loki",
+          "uid": "${loki}"
+         },
+         "expr": "sum by (app) (label_replace(count_over_time({namespace=\"discord\", pod=~\"queemporium-classic-.*|duplicate-images-.*\"} |~ \" ERROR |SEVERE\" [24h]), \"app\", \"$1\", \"pod\", \"(.*)-[a-z0-9]+-[a-z0-9]+\"))",
+         "legendFormat": "{{app}}",
+         "queryType": "instant",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "decimals": 0,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name"
+       }
+      },
+      {
+       "id": 5,
+       "type": "stat",
+       "title": "Аптайм",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "process_uptime_seconds{namespace=\"discord\", job=~\"queemporium-classic-metrics|duplicate-images-metrics\"}",
+         "legendFormat": "{{job}}",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name"
+       }
+      },
+      {
+       "id": 6,
+       "type": "timeseries",
+       "title": "Память контейнеров (working set)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 8,
+        "h": 7
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (container) (container_memory_working_set_bytes{namespace=\"discord\", container=~\"queemporium-classic|duplicate-images\"})",
+         "legendFormat": "{{container}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 7,
+       "type": "timeseries",
+       "title": "Heap JVM",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 8,
+        "y": 5,
+        "w": 8,
+        "h": 7
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (job) (jvm_memory_used_bytes{namespace=\"discord\", area=\"heap\"})",
+         "legendFormat": "{{job}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 8,
+       "type": "timeseries",
+       "title": "CPU",
+       "description": "Ядер CPU.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 16,
+        "y": 5,
+        "w": 8,
+        "h": 7
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"discord\", container=~\"queemporium-classic|duplicate-images\"}[5m]))",
+         "legendFormat": "{{container}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 9,
+       "type": "row",
+       "title": "Бот",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 10,
+       "type": "timeseries",
+       "title": "События Discord по функциям, в минуту",
+       "description": "Сколько событий обработала каждая функция бота.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (handler) (rate(queemporium_events_processed_total{job=\"queemporium-classic-metrics\"}[5m])) * 60",
+         "legendFormat": "{{handler}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 11,
+       "type": "timeseries",
+       "title": "Ошибки обработчиков (за час)",
+       "description": "Пусто или 0 — ошибок нет. Счётчик появляется после первой ошибки.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (handler, operation) (increase(queemporium_handler_errors_total{job=\"queemporium-classic-metrics\"}[1h]))",
+         "legendFormat": "{{handler}} / {{operation}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 12,
+       "type": "timeseries",
+       "title": "Среднее время обработки события",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 8,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (handler) (rate(queemporium_event_duration_seconds_sum{job=\"queemporium-classic-metrics\"}[15m])) / sum by (handler) (rate(queemporium_event_duration_seconds_count{job=\"queemporium-classic-metrics\"}[15m]))",
+         "legendFormat": "{{handler}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 13,
+       "type": "timeseries",
+       "title": "Активные корутины",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 8,
+        "y": 21,
+        "w": 8,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (scope) (queemporium_coroutines_active{job=\"queemporium-classic-metrics\"})",
+         "legendFormat": "{{scope}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 14,
+       "type": "timeseries",
+       "title": "Пул БД: активные и ожидающие соединения",
+       "description": "pending > 0 долго — пулу не хватает соединений.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 16,
+        "y": 21,
+        "w": 8,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (pool) (hikaricp_connections_active{namespace=\"discord\"})",
+         "legendFormat": "{{pool}} active"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (pool) (hikaricp_connections_pending{namespace=\"discord\"})",
+         "legendFormat": "{{pool}} pending"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 15,
+       "type": "stat",
+       "title": "Hall of Fame: записи по состояниям",
+       "description": "TO_SEND — ждут публикации; POSTED — опубликованы.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 8,
+        "h": 6
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (state) (queemporium_hall_of_fame_messages{job=\"queemporium-classic-metrics\"})",
+         "legendFormat": "{{state}}",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name"
+       }
+      },
+      {
+       "id": 16,
+       "type": "timeseries",
+       "title": "Hall of Fame: публикации за сутки",
+       "description": "posted — опубликовано; failed — ошибка; skipped — пропущено.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 8,
+        "y": 29,
+        "w": 8,
+        "h": 6
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (result) (increase(queemporium_hall_of_fame_posts_total{job=\"queemporium-classic-metrics\"}[1d]))",
+         "legendFormat": "{{result}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 17,
+       "type": "timeseries",
+       "title": "Запросы бота к сервису дубликатов, в минуту",
+       "description": "Каждая попытка, включая повторы. Статус не OK — проблема связи или сервиса.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 16,
+        "y": 29,
+        "w": 8,
+        "h": 6
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (method, status) (rate(queemporium_duplicate_image_requests_total{job=\"queemporium-classic-metrics\"}[5m])) * 60",
+         "legendFormat": "{{method}} {{status}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 18,
+       "type": "row",
+       "title": "Сервис дубликатов",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 19,
+       "type": "timeseries",
+       "title": "Время запроса внутри сервиса",
+       "description": "Декодирование, S3, поиск и сравнение, без сети до бота.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 8,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "histogram_quantile(0.5, sum by (le) (rate(duplicate_request_seconds_bucket{job=\"duplicate-images-metrics\"}[30m])))",
+         "legendFormat": "p50"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(duplicate_request_seconds_bucket{job=\"duplicate-images-metrics\"}[30m])))",
+         "legendFormat": "p95"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 20,
+       "type": "timeseries",
+       "title": "Фазы поиска, p95",
+       "description": "sql — запрос кандидатов, s3 — загрузка кандидатов, compare — сравнение.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 8,
+        "y": 36,
+        "w": 8,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le, phase) (rate(duplicate_search_seconds_bucket{job=\"duplicate-images-metrics\"}[30m])))",
+         "legendFormat": "{{phase}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 21,
+       "type": "timeseries",
+       "title": "Найдено дубликатов, в час",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 16,
+        "y": 36,
+        "w": 8,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum(increase(duplicate_found_sum{job=\"duplicate-images-metrics\"}[1h]))",
+         "legendFormat": "дубликатов"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum(increase(duplicate_request_seconds_count{job=\"duplicate-images-metrics\"}[1h]))",
+         "legendFormat": "проверено картинок"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 22,
+       "type": "timeseries",
+       "title": "Кандидатов на запрос",
+       "description": "Сколько картинок пришлось сравнить после SQL. Растёт — поиск дорожает.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 8,
+        "h": 7
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "histogram_quantile(0.5, sum by (le) (rate(duplicate_candidates_bucket{job=\"duplicate-images-metrics\"}[1h])))",
+         "legendFormat": "p50"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(duplicate_candidates_bucket{job=\"duplicate-images-metrics\"}[1h])))",
+         "legendFormat": "p95"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 23,
+       "type": "timeseries",
+       "title": "Картинки: хеши, плоские, ошибки декодирования (в час)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 8,
+        "y": 44,
+        "w": 8,
+        "h": 7
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum(increase(duplicate_image_hashed_total{job=\"duplicate-images-metrics\"}[1h]))",
+         "legendFormat": "хешировано"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum(increase(duplicate_image_flat_total{job=\"duplicate-images-metrics\"}[1h]))",
+         "legendFormat": "плоские"
+        },
+        {
+         "refId": "C",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (reason) (increase(duplicate_image_decode_failures_total{job=\"duplicate-images-metrics\"}[1h]))",
+         "legendFormat": "не декодировано: {{reason}}"
+        },
+        {
+         "refId": "D",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (reason) (increase(duplicate_candidate_load_failures_total{job=\"duplicate-images-metrics\"}[1h]))",
+         "legendFormat": "кандидат пропущен: {{reason}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 24,
+       "type": "timeseries",
+       "title": "Блокировка группы и транзакция добавления, p95",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 16,
+        "y": 44,
+        "w": 8,
+        "h": 7
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(duplicate_group_lock_wait_seconds_bucket{job=\"duplicate-images-metrics\"}[30m])))",
+         "legendFormat": "ожидание блокировки"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(duplicate_add_transaction_seconds_bucket{job=\"duplicate-images-metrics\"}[30m])))",
+         "legendFormat": "транзакция"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 25,
+       "type": "bargauge",
+       "title": "Картинок в группах",
+       "description": "Строк ImageHash по группам, обновляется раз в сутки.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 12,
+        "h": 6
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (group) (duplicate_group_rows{job=\"duplicate-images-metrics\"})",
+         "legendFormat": "{{group}}",
+         "instant": true,
+         "range": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "values": false
+        }
+       }
+      },
+      {
+       "id": 26,
+       "type": "timeseries",
+       "title": "gRPC сервера по статусам, в минуту",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "aekk7x1nt7280c"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 51,
+        "w": 12,
+        "h": 6
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "aekk7x1nt7280c"
+         },
+         "expr": "sum by (method, code) (rate(grpc_server_calls_total{job=\"duplicate-images-metrics\"}[5m])) * 60",
+         "legendFormat": "{{method}} {{code}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "color": {
+          "mode": "palette-classic"
+         },
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "spanNulls": true,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 27,
+       "type": "row",
+       "title": "Логи",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 28,
+       "type": "logs",
+       "title": "Ошибки и предупреждения",
+       "description": "",
+       "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 24,
+        "h": 12
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "loki",
+          "uid": "${loki}"
+         },
+         "expr": "{namespace=\"discord\", pod=~\"queemporium-classic-.*|duplicate-images-.*\"} |~ \" ERROR | WARN |SEVERE|WARNING\""
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+       },
+       "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+       }
+      }
+     ]
+    }

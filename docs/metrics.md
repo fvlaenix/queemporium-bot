@@ -83,3 +83,13 @@ hikaricp_connections_active{pool="queemporium-db"} / hikaricp_connections_max{po
 The manifests are only stored in the repository: they are applied to the cluster by the owner through the infra hub
 procedure, never by CI. Check after applying: target `queemporium-classic` is `UP` on the Prometheus *Targets* page and
 `queemporium_flyway_migrations_applied` returns a value.
+
+## Grafana dashboard
+
+[`deploy/k8s/grafana-dashboard-queemporium.yaml`](../deploy/k8s/grafana-dashboard-queemporium.yaml) is the dashboard
+"QueEmporium — бот и поиск дубликатов" (uid `queemporium-ops`) for the bot and the duplicate images service: health,
+Discord events and handler errors, Hall of Fame, requests to the service, search latency, candidates, group sizes and
+the ERROR/WARN lines from Loki. It is a ConfigMap in namespace `monitoring` with the label `ingress_dashboards=1`, which
+the Grafana sidecar loads into the main organization. Like the other manifests it is applied by the owner through the
+infra hub procedure, never by CI. To change it, edit the JSON and re-apply; edits made in the Grafana UI are lost on the
+next sidecar reload.
