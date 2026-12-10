@@ -91,6 +91,35 @@ object BotMetrics {
     return false
   }
 
+  // ---- Images of messages ----
+
+  /** Why an image of a message was not read (and so not checked for duplicates); the value of the `reason` tag. */
+  enum class ImageNotRead(val tag: String) {
+    /** The download failed on every attempt. */
+    DOWNLOAD("download"),
+
+    /** No image reader for the format (AVIF, HEIC, not an image at all). */
+    UNSUPPORTED_FORMAT("unsupported_format"),
+
+    /** The reader failed on the data: truncated or broken file. */
+    CORRUPT("corrupt"),
+
+    /** Anything else thrown while decoding. */
+    UNEXPECTED("unexpected")
+  }
+
+  /**
+   * Counts an image skipped by the download code. [source] is `attachment` or `embed`; [format] is the format detected
+   * from the content (`png`, `jpeg`, `gif`, `webp`, `avif`, `heic`, `bmp`, `tiff`, `unknown`).
+   */
+  fun imageNotRead(source: String, reason: ImageNotRead, format: String) {
+    Counter.builder("queemporium_images_not_read_total")
+      .description("Images of messages that were not read and so not checked for duplicates, by reason")
+      .tags("source", source, "reason", reason.tag, "format", format)
+      .register(registry)
+      .increment()
+  }
+
   // ---- Hall of Fame ----
 
   /** Outcome of one attempt to announce a message; the value of the `result` tag. */
