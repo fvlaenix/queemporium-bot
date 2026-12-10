@@ -72,7 +72,8 @@ Do not preserve outdated docs behavior if code differs.
 
 `DiscordBot` configures:
 
-- Intents: `GUILD_MESSAGES`, `DIRECT_MESSAGES`, `MESSAGE_CONTENT`, plus `GUILD_MEMBERS`.
+- Intents (`DiscordBot.INTENTS`, replace the JDA defaults): `GUILD_MESSAGES`, `DIRECT_MESSAGES`, `MESSAGE_CONTENT`,
+  `GUILD_MEMBERS`, `GUILD_MESSAGE_REACTIONS`.
 - Full member chunking/caching.
 - Disabled caches: voice state, emoji, sticker, scheduled events.
 - Activity: custom status `"Dominates Emporium"`.
