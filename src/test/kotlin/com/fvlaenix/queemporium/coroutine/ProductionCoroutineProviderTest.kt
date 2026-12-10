@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import com.fvlaenix.queemporium.metrics.bindCoroutinePools
 import org.junit.jupiter.api.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -73,5 +74,21 @@ class ProductionCoroutineProviderTest {
 
     assertTrue((provider.botPool.executor as java.util.concurrent.ExecutorService).isShutdown)
     assertFalse(provider.mainScope.coroutineContext.job.isActive)
+  }
+
+  @Test
+  fun botPoolIsPlainThreadPoolSoMetricsCanBindIt() {
+    val provider = ProductionCoroutineProvider()
+    val metrics = com.fvlaenix.queemporium.metrics.MetricsServer(
+      com.fvlaenix.queemporium.configuration.MetricsConfiguration(port = 0, bindAddress = "127.0.0.1")
+    ).start()
+    try {
+      assertTrue(provider.botPool.executor is java.util.concurrent.ThreadPoolExecutor)
+      metrics.bindCoroutinePools(provider)
+      assertTrue(metrics.registry.find("executor.pool.size").tag("name", "MainBotPool").gauge() != null)
+    } finally {
+      metrics.close()
+      provider.close()
+    }
   }
 }
