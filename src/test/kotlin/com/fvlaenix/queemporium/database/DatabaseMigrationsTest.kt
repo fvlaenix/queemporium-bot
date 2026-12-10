@@ -1,5 +1,9 @@
 package com.fvlaenix.queemporium.database
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
+import org.slf4j.LoggerFactory
 import com.fvlaenix.queemporium.commands.advent.AdventDataTable
 import com.fvlaenix.queemporium.configuration.DatabaseConfiguration
 import com.fvlaenix.queemporium.koin.H2_MYSQL_MODE
@@ -56,6 +60,22 @@ class DatabaseMigrationsTest {
     assertTrue(result.success)
     assertEquals(ALL_TABLES, tableNames() - DatabaseMigrations.HISTORY_TABLE)
     assertEquals(listOf("1" to true), historyVersions())
+  }
+
+  @Test
+  fun `start log shows the current schema version when nothing is migrated`() {
+    DatabaseMigrations.migrate(dataSource)
+    val logger = LoggerFactory.getLogger(DatabaseMigrations::class.java) as Logger
+    val appender = ListAppender<ILoggingEvent>().apply { start() }
+    logger.addAppender(appender)
+    try {
+      DatabaseMigrations.migrate(dataSource)
+    } finally {
+      logger.detachAppender(appender)
+    }
+
+    val message = appender.list.single { it.formattedMessage.startsWith("Database schema is at version") }
+    assertEquals("Database schema is at version 1; migrations applied: 0", message.formattedMessage)
   }
 
   @Test

@@ -43,10 +43,18 @@ object DatabaseMigrations {
     recordMetrics(flyway, result)
     LOG.info(
       "Database schema is at version {}; migrations applied: {}",
-      result.targetSchemaVersion ?: BASELINE_VERSION,
+      currentVersion(flyway) ?: result.targetSchemaVersion ?: BASELINE_VERSION,
       result.migrationsExecuted
     )
     return result
+  }
+
+  /** Current schema version from the history table (`targetSchemaVersion` of the result is null when nothing ran). */
+  private fun currentVersion(flyway: Flyway): String? = try {
+    flyway.info().current()?.version?.version
+  } catch (e: Exception) {
+    LOG.warn("Can't read the current Flyway version", e)
+    null
   }
 
   private fun recordMetrics(flyway: Flyway, result: MigrateResult) {
