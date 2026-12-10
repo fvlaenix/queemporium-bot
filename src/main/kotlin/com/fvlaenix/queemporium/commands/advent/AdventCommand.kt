@@ -4,6 +4,7 @@ import com.fvlaenix.queemporium.commands.CoroutineListenerAdapter
 import com.fvlaenix.queemporium.coroutine.BotCoroutineProvider
 import com.fvlaenix.queemporium.database.EmojiDataConnector
 import com.fvlaenix.queemporium.database.MessageDataConnector
+import com.fvlaenix.queemporium.metrics.BotMetrics
 import com.fvlaenix.queemporium.service.AnswerService
 import com.fvlaenix.queemporium.utils.Logging
 import com.fvlaenix.queemporium.utils.await
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import net.dv8tion.jda.api.JDA
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel
+import net.dv8tion.jda.api.entities.channel.middleman.GuildMessageChannel
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent
 import net.dv8tion.jda.api.events.session.ReadyEvent
 import java.time.Instant
@@ -49,7 +51,7 @@ class AdventCommand(
 
     private const val MESSAGE_GUILD_ONLY = "This only applies to servers, stupid!"
     private const val MESSAGE_ADMIN_ONLY = "Pathetic, only admins can use this!"
-    private const val MESSAGE_CANT_SEND = "I can't send message! Please look at it by link"
+    private const val MESSAGE_CANT_SEND = "I can't forward this message here (it may be deleted, too big or in an unsupported channel). Please open it by the link above."
     private const val MESSAGE_ADVENT_NOT_CONFIGURED = "Advent is not configured for this server."
     private const val MESSAGE_NO_UNREVEALED_ENTRIES = "No unrevealed advent entries left."
 
@@ -58,19 +60,42 @@ class AdventCommand(
     private val DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("dd-MM-yyyy-HH:mm")
   }
 
-  private suspend fun postMessage(jda: JDA, adventData: AdventData) {
+  /**
+   * Leaves the reason of a failed reveal in the log and the metrics (the channel only gets the generic
+   * [MESSAGE_CANT_SEND], the link to the message is already in the description above it).
+   */
+  private suspend fun failPost(
+    postChannel: TextChannel,
+    adventData: AdventData,
+    operation: String,
+    reason: String,
+    error: Exception? = null
+  ) {
+    BotMetrics.handlerError("AdventCommand", operation)
+    val text = "Can't reveal advent message ${adventData.messageId} in ${postChannel.id}: $reason"
+    if (error != null) LOG.error(text, error) else LOG.warn(text)
+    answerService.sendMessage(postChannel, MESSAGE_CANT_SEND).await()
+  }
+
+  internal suspend fun postMessage(jda: JDA, adventData: AdventData) {
     val postGuild = jda.getGuildById(adventData.guildPostId) ?: return
     val postChannel = postGuild.getTextChannelById(adventData.channelPostId) ?: return
 
     val messageData = messagesDataConnector.get(adventData.messageId) ?: run {
-      answerService.sendMessage(postChannel, MESSAGE_CANT_SEND).await()
+      failPost(postChannel, adventData, "message_not_found", "the message is not in the database")
       return
     }
 
     val originalGuild = messageData.guildId?.let { jda.getGuildById(it) }
-    val originalMessageChannel = originalGuild?.getTextChannelById(messageData.channelId)
-      ?: jda.getTextChannelById(messageData.channelId) ?: run {
-        answerService.sendMessage(postChannel, MESSAGE_CANT_SEND).await()
+    val originalMessageChannel: GuildMessageChannel = originalGuild?.getTextChannelById(messageData.channelId)
+      ?: jda.getTextChannelById(messageData.channelId)
+      // Threads (and other guild message channels) are not TextChannels
+      ?: jda.getChannelById(GuildMessageChannel::class.java, messageData.channelId)
+      ?: run {
+        failPost(
+          postChannel, adventData, "source_channel_unsupported",
+          "the source channel ${messageData.channelId} is not found or is not a message channel"
+        )
         return
       }
 
@@ -79,7 +104,7 @@ class AdventCommand(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      answerService.sendMessage(postChannel, MESSAGE_CANT_SEND).await()
+      failPost(postChannel, adventData, "retrieve_message", "the source message can't be retrieved", e)
       return
     }
 
@@ -90,7 +115,7 @@ class AdventCommand(
 
     val messageId = answerService.forwardMessage(originalMessage, postChannel).await()
     if (messageId == null) {
-      answerService.sendMessage(postChannel, MESSAGE_CANT_SEND).await()
+      failPost(postChannel, adventData, "forward_message", "the forward returned nothing")
     }
   }
 
